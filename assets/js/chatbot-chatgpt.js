@@ -29,30 +29,37 @@ jQuery(document).ready(function ($) {
     // Add initial greeting to the chatbot
     conversation.append(chatbotContainer);
 
-     function initializeChatbot() {
+    function initializeChatbot() {
         var isFirstTime = !localStorage.getItem('chatgptChatbotOpened');
         var initialGreeting;
- 
+    
         if (isFirstTime) {
             initialGreeting = localStorage.getItem('chatgpt_initial_greeting') || 'Hello! How can I help you today?';
             appendMessage(initialGreeting, 'bot', 'initial-greeting');
             localStorage.setItem('chatgptChatbotOpened', 'true');
+            // Save the conversation after the initial greeting is appended - Ver 1.2.0
+            localStorage.setItem('chatgpt_conversation', conversation.html());
         } else {
             initialGreeting = localStorage.getItem('chatgpt_subsequent_greeting') || 'Hello again! How can I help you?';
             appendMessage(initialGreeting, 'bot', 'initial-greeting');
             localStorage.setItem('chatgptChatbotOpened', 'true');
+            // Load the conversation after the subsequent greeting is appended - Ver 1.2.0
+            // loadConversation();
         }
-    
     }
 
     // Call the initializeChatbot() function after appending the chatbot to the page
-    initializeChatbot();
+    // Remove the call to inialize the bot - Ver 1.2.1
+    // initializeChatbot();
 
     // Add chatbot header, body, and other elements - Ver 1.1.0
     var chatbotHeader = $('<div></div>').addClass('chatbot-header');
     chatGptChatBot.append(chatbotHeader);
-    chatbotContainer.append(chatbotCollapseBtn);
-    chatbotContainer.append(chatbotCollapsed);
+    // Fix for Ver 1.2.0
+    // chatbotContainer.append(chatbotCollapseBtn);
+    // chatbotContainer.append(chatbotCollapsed);
+    chatbotHeader.append(chatbotCollapseBtn);
+    chatbotHeader.append(chatbotCollapsed);
 
     // Attach the click event listeners for the collapse button and collapsed chatbot icon
     chatbotCollapseBtn.on('click', toggleChatbot);
@@ -89,6 +96,9 @@ jQuery(document).ready(function ($) {
     }
 
     conversation.scrollTop(conversation[0].scrollHeight);
+
+    // Save the conversation locally between bot sessions - Ver 1.2.0
+    localStorage.setItem('chatgpt_conversation', conversation.html());
 
     }
 
@@ -160,6 +170,8 @@ jQuery(document).ready(function ($) {
             chatGptChatBot.hide();
             chatGptOpenButton.show();
             localStorage.setItem('chatGPTChatBotStatus', 'closed');
+            // Clear the conversation when the chatbot is closed - Ver 1.2.0
+            localStorage.removeItem('chatgpt_conversation');
         } else {
             chatGptChatBot.show();
             chatGptOpenButton.hide();
@@ -170,12 +182,7 @@ jQuery(document).ready(function ($) {
     // Add this function to maintain the chatbot status across page refreshes and sessions - Ver 1.1.0
     function loadChatbotStatus() {
         const chatGPTChatBotStatus = localStorage.getItem('chatGPTChatBotStatus');
- 
-        // const initialGreeting = localStorage.getItem('chatgpt_initial_greeting');
-        // localStorage.setItem('chatgpt_initial_greeting', initialGreeting);
-        // const subsequentGreeting = localStorage.getItem('chatgpt_subsequent_greeting');
-        // localStorage.setItem('chatgpt_subsequent_greeting', subsequentGreeting);
-            
+       
         // Add test to see if bot should start opened or closed - Ver 1.1.0
         if (chatGPTChatBotStatus === null) {
             if (chatgpt_start_status === 'closed') {
@@ -184,6 +191,9 @@ jQuery(document).ready(function ($) {
             } else {
                 chatGptChatBot.show();
                 chatGptOpenButton.hide();
+                // Load the conversation when the chatbot is shown on page load - Ver 1.2.0
+                loadConversation();
+                scrollToBottom(); // Call the scrollToBottom function here - Ver 1.2.1
             }
         } else if (chatGPTChatBotStatus === 'closed') {
             if (chatGptChatBot.is(':visible')) {
@@ -194,12 +204,32 @@ jQuery(document).ready(function ($) {
             if (chatGptChatBot.is(':hidden')) {
                 chatGptChatBot.show();
                 chatGptOpenButton.hide();
+                // loadConversation(); // Call loadConvesration function here - Ver 1.2.1
+                scrollToBottom(); // Call the scrollToBottom function here - Ver 1.2.1    
             }
         }
-    
+      
     }
+
+    // Add this function to scroll to the bottom of the conversation - Ver 1.2.1
+    function scrollToBottom() {
+        conversation.scrollTop(conversation[0].scrollHeight);
+    }
+   
+    // Load conversation from local storage if available - Ver 1.2.0
+    function loadConversation() {
+        var storedConversation = localStorage.getItem('chatgpt_conversation');
+        if (storedConversation) {
+            conversation.append(storedConversation);
+        } else {
+            initializeChatbot();
+        }
+    }
+
+    // Load the conversation when the chatbot is shown on page load - Ver 1.2.0
+    loadConversation();
     
     // Call the loadChatbotStatus function here - Ver 1.1.0
-    loadChatbotStatus();
+    loadChatbotStatus(); 
 
 });
