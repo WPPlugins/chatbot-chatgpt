@@ -3,7 +3,7 @@
  * Plugin Name: Chatbot ChatGPT
  * Plugin URI:  https://github.com/kognetiks/chatbot-chatgpt
  * Description: A simple plugin to add a Chatbot ChatGPT to your Wordpress Website.
- * Version:     1.5.1
+ * Version:     1.6.0
  * Author:      Kognetiks.com
  * Author URI:  https://www.kognetiks.com
  * License:     GPLv2 or later
@@ -147,12 +147,15 @@ function chatbot_chatgpt_call_api($api_key, $message) {
     // Max tokens - Ver 1.4.2
     $max_tokens = intval(esc_attr(get_option('chatgpt_max_tokens_setting', '150')));
 
+    // Added Role, System, Content Static Veriable - Ver 1.6.0
     $body = array(
         'model' => $model,
         'max_tokens' => $max_tokens,
         'temperature' => 0.5,
-
-        'messages' => array(array('role' => 'user', 'content' => $message)),
+        'messages' => array(
+            array('role' => 'system', 'content' => "I am a versatile, friendly, and helpful assistant designed to support you in a variety of tasks. From answering questions to providing solutions, my goal is to make your life easier and more productive. I am powered by advanced artificial intelligence technology to ensure the accuracy and relevance of my responses. I can help you with diverse topics and strive to understand and adapt to your needs."),
+            array('role' => 'user', 'content' => $message)
+            ),
     );
 
     $args = array(
