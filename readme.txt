@@ -4,7 +4,7 @@ Tags: chatbot, chatgpt, openai, ai, customer-support, conversational chat, assis
 Donate link: https://kognetiks.com/wordpress-plugins/donate/
 Requires at least: 5.5
 Tested up to: 6.4.3
-Stable tag: 1.8.7
+Stable tag: 1.8.8
 Requires PHP: 7.0
 License: GPLv3 or later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
@@ -190,11 +190,14 @@ You can find more frequently asked questions at [https://kognetiks.com/wordpress
 
 == Changelog ==
 
+= 1.8.8
+* Add an adjustable timeout settings to the chatbot to prevent long running queries.
+
 = 1.8.7 -
 * Quick fix for collapse button
 
 = 1.8.6 =
-* Added functionality for a conversation reset clearning user interaction history.
+* Added functionality for a conversation reset clearing user interaction history.
 * Improved conversation continuity for longer interactions.
 * Now supports your custom avatar - see Settings > Avatars for more information.
 * Corrected font color in appearance settings for the chatbot.
