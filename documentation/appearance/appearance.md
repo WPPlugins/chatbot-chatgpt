@@ -2,7 +2,7 @@
 
 The Appearance Settings allow you to customize the visual aspects of your chatbot, ensuring it matches your website's design and branding. Follow these steps to configure these options:
 
-<img src="appearance.png" alt="Appearance Settings" style="width:auto;height:auto;">
+![Appearance Settings](appearance.png)
 
 1. **Chatbot Background Color**:
    - **Description**: Sets the background color of the chatbot window.
@@ -25,7 +25,7 @@ The Appearance Settings allow you to customize the visual aspects of your chatbo
    - **Selection**: Click 'Select Color' to choose a color from the palette or enter a hex color code.
 
 6. **Bot Text Background Color**:
-   - **Description**: Sets the background color of the chatbot's messages.
+   - **Description**: Sets the background color of the bot's messages.
    - **Selection**: Click 'Select Color' to choose a color from the palette or enter a hex color code.
 
 7. **Greeting Text Color**:
@@ -41,31 +41,18 @@ The Appearance Settings allow you to customize the visual aspects of your chatbo
    - **Input**: Enter the desired width in pixels (e.g., `300px`).
 
 10. **Chatbot Width Setting**:
-    - **Description**: Sets the default width setting for the chatbot.
+    - **Description**: Selects the default width setting for the chatbot.
     - **Options**: `Wide` or `Narrow`.
-    - **Selection**: Choose `Wide` or `Narrow` based on your preference for the chatbot's appearance on your site.  Selecting `Wide` will use the pixel width set in the `Chatbot Width Wide` setting.  Selecting Narrow will use the pixel width set in the `Chatbot Width Narrow` setting.
+    - **Selection**: Choose `Wide` or `Narrow` based on your preference for the chatbot's appearance on your site.
 
-11. **Image Width Setting**:
-    - **Description**: Sets the default image width setting for the chatbot.
-    - **Options**: A value between `1%` and `100%` or an actual values in pixels such as `200px`.
-    - **Selection**: Choose `100%` to display images at actual size up to the 95% max width of the viewable area of the chatbot.If you choose 200px the **all** images will be 200px regardless of their actual size, so smaller images will scale up and larger images will scale down to be 200px, but in no case will be larger than 95% max width of the viewable area of the chatbot.
-
-12. **Restore Defaults**:
+11. **Restore Defaults**:
     - **Description**: Resets the appearance settings to their default values.
     - **Options**: `Yes` or `No`.
     - **Selection**: Choose `Yes` to restore default settings.
 
-13. **Custom CSS**:
+12. **Custom CSS**:
     - **Description**: Allows you to add custom CSS to further style the chatbot.
     - **Input**: Enter any custom CSS rules to override the default styles and achieve specific design requirements.
-
-14. **Enable Glyph Rendering**:
-
-   - **Description**: Allows you to enable/disable glyph rendering for responses that include mathematical formulas.
-   - **Options**: `Yes` or `No`.
-   - **Selection**: Choose `Yes` (default) to enable glyph rendering or choose `No` to disable glyph rendering.
-
-<img src="glyph-rendering.png" alt="Glyph Rendering" style="width:auto;height:auto;">
 
 ## Steps to Configure
 
@@ -92,10 +79,6 @@ The Appearance Settings allow you to customize the visual aspects of your chatbo
 - **Custom CSS**: Utilize custom CSS for advanced styling needs that aren't covered by the basic settings.
 
 By configuring these settings, you can ensure that your Kognetiks Chatbot blends well with your website's design, providing a cohesive and visually appealing user experience.
-
-## Related
-
-- [Custom Icons](custom-icons.md) – Customize chatbot icons for open, send, attach, and other actions.
 
 ---
 

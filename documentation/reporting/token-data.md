@@ -1,8 +1,8 @@
 # Using the Token Data
 
-The Token Data settings allow you to monitor and export the token usage data collected by the **Kognetiks Chatbot**. Tokens represent the smallest units of text processed by the chatbot, and tracking their usage helps in managing API costs and understanding chatbot activity. Follow these steps to understand and use these settings:
+The Token Data settings allow you to monitor and export the token usage data collected by the **Kognetiks Chatbot for WordPress**. Tokens represent the smallest units of text processed by the chatbot, and tracking their usage helps in managing API costs and understanding chatbot activity. Follow these steps to understand and use these settings:
 
-<img src="token-data.png" alt="Token Data" style="width:auto;height:auto;">
+![Token Data](token-data.png)
 
 1. **Token Data Overview**:
    - **Description**: This section provides a summary of the token usage data collected by the chatbot.
@@ -35,11 +35,10 @@ The Token Data settings allow you to monitor and export the token usage data col
 
 - The Reporting Period is set in the [Reporting Settings](reporting-settings.md) to display a summary of the data by `Daily`, `Monthly`, or `Yearly` totals.
 
-- **NOTE:** The token data is accumulated by each day and when exported retains this granularity. 
+- **NOTE:** The token data is accumulated by each day and when exported retains this ganularity. 
 
 By using these settings, you can effectively monitor and analyze the token usage data from your Kognetiks Chatbot, helping you manage costs and gain insights into chatbot activity.
 
 ---
 
-- **[Back to Reporting Overview](reporting.md)**
 - **[Back to the Overview](/overview.md)**

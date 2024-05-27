@@ -1,6 +1,6 @@
 <?php
 /**
- * Kognetiks Chatbot - [chatbot_chatgpt] Shortcode Registration
+ * Kognetiks Chatbot for WordPress - [chatbot_chatgpt] Shortcode Registration
  *
  * This file contains the code for registering the shortcode used
  * to display the Chatbot on the website.
@@ -10,113 +10,18 @@
 
 // If this file is called directly, abort.
 if ( ! defined( 'WPINC' ) ) {
-    die();
+    die;
 }
 
-/**
- * Encode chatbot settings for embedding inside an HTML script element.
- *
- * Uses HTML-safe JSON hex flags so values cannot close the script tag.
- * Encoding failure yields an empty object literal — never raw PHP output.
- *
- * @param mixed $settings Settings array or value for kchat_settings.
- * @return string JSON object/array literal safe for script embedding.
- */
-function chatbot_chatgpt_encode_kchat_settings_for_script( $settings ) {
-
-    $flags = 0;
-    if ( defined( 'JSON_HEX_TAG' ) ) {
-        $flags |= JSON_HEX_TAG;
-    }
-    if ( defined( 'JSON_HEX_AMP' ) ) {
-        $flags |= JSON_HEX_AMP;
-    }
-    if ( defined( 'JSON_HEX_APOS' ) ) {
-        $flags |= JSON_HEX_APOS;
-    }
-    if ( defined( 'JSON_HEX_QUOT' ) ) {
-        $flags |= JSON_HEX_QUOT;
-    }
-
-    $json = function_exists( 'wp_json_encode' )
-        ? wp_json_encode( $settings, $flags )
-        : json_encode( $settings, $flags );
-
-    if ( ! is_string( $json ) || $json === '' || strtolower( $json ) === 'null' ) {
-        return '{}';
-    }
-
-    return $json;
-
-}
-
-/**
- * Copy an assistants-table row onto shortcode attributes.
- *
- * The model column is not copied. An explicit shortcode model attribute stays
- * separate from a saved row model.
- *
- * @param array $atts Shortcode attributes.
- * @param array $assistant_details Assistants-table row.
- * @return array
- */
-function chatbot_chatgpt_merge_assistant_row_into_atts( $atts, $assistant_details ) {
-
-    if ( ! is_array( $atts ) ) {
-        $atts = array();
-    }
-    if ( ! is_array( $assistant_details ) ) {
-        return $atts;
-    }
-
-    foreach ( $assistant_details as $key => $value ) {
-        if ( 'model' === $key ) {
-            continue;
-        }
-        $atts[ $key ] = $value;
-    }
-
-    return $atts;
-
-}
-
-/**
- * Remember whether this page's model came from the shortcode model attribute.
- *
- * The model transient still holds the value Chat Completions and other
- * providers already use. Responses requests treat that value as an override
- * only when the explicit flag is set. A shortcode without a model attribute
- * clears the flag so a row model or a later global default can apply.
- *
- * @param string $model Model stored for this page and session.
- * @param bool   $explicit True when the shortcode supplied a model attribute.
- * @param mixed  $user_id User id.
- * @param mixed  $page_id Page id.
- * @param mixed  $session_id Session id.
- * @return void
- */
-function chatbot_chatgpt_store_shortcode_model( $model, $explicit, $user_id, $page_id, $session_id ) {
-
-    set_chatbot_chatgpt_transients( 'model', is_string( $model ) ? $model : '', $user_id, $page_id, $session_id, null );
-    set_chatbot_chatgpt_transients( 'model_explicit', ( true === $explicit ) ? '1' : '0', $user_id, $page_id, $session_id, null );
-
-}
-
-// Main Chatbot Shortcode
 function chatbot_chatgpt_shortcode( $atts = [], $content = null, $tag = '' ) {
-
-    ob_start();
-    
-    global $chatbot_chatgpt_plugin_dir_path;
-    global $chatbot_chatgpt_plugin_dir_url;
-    global $chatbot_chatgpt_plugin_version;
+// function chatbot_chatgpt_shortcode( $atts ) {
 
     global $session_id;
     global $user_id;
     global $page_id;
     global $thread_id;
     global $assistant_id;
-    global $kchat_settings;
+    global $script_data_array;
     global $additional_instructions;
     global $model;
     global $voice;
@@ -124,66 +29,56 @@ function chatbot_chatgpt_shortcode( $atts = [], $content = null, $tag = '' ) {
     global $chatbot_chatgpt_display_style;
     global $chatbot_chatgpt_assistant_alias;
 
-    // Initialize $assistant_details as an empty array
-    global $assistant_details;
-    $assistant_details = [];
-
-    // Initialize $kchat_settings as an empty array
-    global $kchat_settings;
-    $kchat_settings = [];
-
     global $kflow_data;
 
-    // header("Cache-Control: no-cache, must-revalidate, max-age=0");
-    // header("Pragma: no-cache");
+    // DIAG - Diagnostics - Ver 1.9.3
+    // back_trace( 'NOTICE', 'chatbot_chatgpt_shortcode - at the beginning of the function');
+    // back_trace( 'NOTICE', '$user_id: ' . $user_id);
+    // back_trace( 'NOTICE', '$page_id: ' . $page_id);
+    // back_trace( 'NOTICE', '$session_id: ' . $session_id);
+    // back_trace( 'NOTICE', '$thread_id: ' . $thread_id);
+    // back_trace( 'NOTICE', '$assistant_id: ' . $assistant_id);
+    // back_trace( 'NOTICE', '$script_data_array: ' . print_r($script_data_array, true));
+    // back_trace( 'NOTICE', 'Shortcode Attributes: ' . print_r($atts, true));
+    // back_trace( 'NOTICE', 'get_the_id(): ' . get_the_id());
+    // back_trace( 'NOTICE', '$model: ' . $model);
 
-    // Fetch the User ID - Updated Ver 2.3.6
-    // For anonymous users, user_id should be 0 (session_id is used in transient key via set_chatbot_chatgpt_transients)
-    // For logged-in users, user_id should be > 0 (WordPress user ID)
-    $user_id = get_current_user_id();
-    // Fetch the Kognetiks cookie
-    $session_id = kognetiks_get_unique_id();
-    // Keep user_id as 0 for anonymous users - don't replace with session_id
-   
-    // BELT & SUSPENDERS - Ver 1.9.4 - Updated Ver 2.1.8 - 2024 10 26
-    if (esc_attr(get_option('chatbot_nvidia_api_enabled', 'No')) == 'Yes') {
-        $model_choice = esc_attr(get_option('chatbot_nvidia_model_choice', 'nvidia/llama-3.1-nemotron-51b-instruct'));
-        $kchat_settings['chatbot_chatgpt_model'] = $model_choice;
-        $voice_choice = esc_attr(get_option('chatbot_nvidia_voice_option', 'none'));
-    } elseif (esc_attr(get_option('chatbot_anthropic_api_enabled', 'No')) == 'Yes') {
-        $model_choice = esc_attr(get_option('chatbot_anthropic_model_choice', chatbot_anthropic_default_model()));
-        $kchat_settings['chatbot_chatgpt_model'] = $model_choice;
-        $voice_choice = esc_attr(get_option('chatbot_anthropic_voice_option', 'none'));
-    } elseif (esc_attr(get_option('chatbot_google_api_enabled', 'No')) == 'Yes') {
-        $model_choice = esc_attr( chatbot_google_resolve_model() );
-        $kchat_settings['chatbot_chatgpt_model'] = $model_choice;
-        $voice_choice = esc_attr(get_option('chatbot_google_voice_option', 'none'));
-    } elseif (esc_attr(get_option('chatbot_deepseek_api_enabled', 'No')) == 'Yes') {
-        $model_choice = esc_attr(get_option('chatbot_deepseek_model_choice', 'deepseek-chat'));
-        $kchat_settings['chatbot_chatgpt_model'] = $model_choice;
-        $voice_choice = esc_attr(get_option('chatbot_deepseek_voice_option', 'none'));
-    } elseif (esc_attr(get_option('chatbot_mistral_api_enabled', 'No')) == 'Yes') {
-        $model_choice = esc_attr(get_option('chatbot_mistral_model_choice', 'mistral-small-latest'));
-        $kchat_settings['chatbot_chatgpt_model'] = $model_choice;
-        $voice_choice = esc_attr(get_option('chatbot_mistral_voice_option', 'none'));
-    } elseif (esc_attr(get_option('chatbot_markov_chain_api_enabled', 'No')) == 'Yes') {
-        $model_choice = esc_attr(get_option('chatbot_markov_chain_model_choice', 'markov-chain-flask'));
-        $kchat_settings['chatbot_chatgpt_model'] = $model_choice;
-        $voice_choice = esc_attr(get_option('chatbot_markov_chain_voice_option', 'none'));
-    } elseif (esc_attr(get_option('chatbot_transformer_model_api_enabled', 'No')) == 'Yes') {
-        $model_choice = esc_attr(get_option('chatbot_transformer_model_choice', 'sentential-context-model'));
-        $kchat_settings['chatbot_chatgpt_model'] = $model_choice;
-        $voice_choice = esc_attr(get_option('chatbot_transformer_model_voice_option', 'none'));
-    } elseif (esc_attr(get_option('chatbot_local_api_enabled', 'No')) == 'Yes') {
-        $model_choice = esc_attr(get_option('chatbot_local_model_choice', ''));
-        $kchat_settings['chatbot_chatgpt_model'] = $model_choice;
-        $voice_choice = esc_attr(get_option('chatbot_local_voice_option', 'none'));
-    } else {
-        $model_choice = esc_attr( chatbot_chatgpt_resolve_openai_chat_model() );
-        $kchat_settings['chatbot_chatgpt_model'] = $model_choice;
-        $voice_choice = esc_attr(get_option('chatbot_chatgpt_voice_option', 'alloy'));    
-    }
+    // Script Attributes
+    $script_data_array = array(
+        'user_id' => $user_id,
+        'page_id' => $page_id,
+        'session_id' => $session_id,
+        'thread_id' => $thread_id,
+        'assistant_id' => $assistant_id,
+        'additional_instructions' => $additional_instructions,
+        'model' => $model,
+        'voice' => $voice,
+    );
 
+    // BELT & SUSPENDERS - Ver 1.9.4
+    $model_choice = esc_attr(get_option('chatbot_chatgpt_model_choice', 'gpt-3.5-turbo'));
+
+    // Shortcode Attributes
+    $chatbot_chatgpt_default_atts = array(
+        'style' => 'floating', // Default value
+        'assistant' => 'original', // Default value
+        'audience' => 'all', // If not passed then default value
+        'prompt' => '', // If not passed then default value
+        'sequence' => '', // If not passed then default value
+        'additional_instructions' => '', // If not passed then default value
+        'model' => $model_choice, // If not passed then default value
+        'voice' => 'alloy', // If not passed then default value
+    );
+
+    // DIAG - Diagnostics - Ver 1.8.6
+    // back_trace( 'NOTICE', 'chatbot_chatgpt_shortcode - at line 69 of the function');
+    // back_trace( 'NOTICE', '$user_id: ' . $user_id);
+    // back_trace( 'NOTICE', '$page_id: ' . $page_id);
+    // back_trace( 'NOTICE', '$session_id: ' . $session_id);
+    // back_trace( 'NOTICE', '$thread_id: ' . $thread_id);
+    // back_trace( 'NOTICE', '$assistant_id: ' . $assistant_id);
+    // back_trace( 'NOTICE', '$script_data_array: ' . print_r($script_data_array, true));
+    // back_trace( 'NOTICE', 'Shortcode Attributes: ' . print_r($atts, true));
 
     // EXAMPLE - Shortcode Attributes
     // [chatbot] - Default values, floating style, uses OpenAI's ChatGPT
@@ -204,160 +99,52 @@ function chatbot_chatgpt_shortcode( $atts = [], $content = null, $tag = '' ) {
     //
     // Model Selection
     //
-    // [chatbot style="floating" model="gpt-5.6-sol"] - Floating style using GPT-5.6 Sol
-    // [chatbot style="embedded" model="gpt-image-2.5-flare"] - Embedded style using GPT Image 2.5 Flare
+    // [chatbot style="floating" model="gpt-4-turbo-preview"] - Floating style using the GPT-4 Turbo Preview model
+    // [chatbot style="embedded" model="dall-e-3"] - Embedded style using the DALL-E 3 model
     // [chatbot style="embedded" model="tts-1"] - Embedded style using the TTS 1 model
-    // [chatbot style="embedded" model="tts-1-hd" voice="fable"] - Embedded style using the TTS 1 model with the voice of Fable
+    // [chatbot style="embedded" model="tts-1-1106" voice="fable"] - Embedded style using the TTS 1 model with the voice of Fable
 
     // Normalize attribute keys, lowercase
     $atts = array_change_key_case((array)$atts, CASE_LOWER);
+
+    // Combine user attributes with the default attributes
+    $atts = shortcode_atts($chatbot_chatgpt_default_atts, $atts);
+
+    // Delete any parameters that are not in the default list
+    $atts = array_intersect_key($atts, $chatbot_chatgpt_default_atts);
 
     // For each $atts, sanitize the shortcode data - Ver 1.9.9
     // Cross Site Scripting (XSS) vulnerability patch for 62801a58-b1ba-4c5a-bf93-7315d3553bb8
     foreach ($atts as $key => $value) {
         $atts[$key] = sanitize_text_field($value);
-        $atts[$key] = htmlspecialchars(wp_strip_all_tags($atts[$key] ?? ''), ENT_QUOTES, 'UTF-8');
-    }
-
-    // Normalize [assistant-#] and [agent-#] to [chatbot-#].
-    $tag = chatbot_chatgpt_normalize_assistant_shortcode_tag( $tag );
-
-    // Row 0 means this shortcode did not select an assistants-table row.
-    $assistant_row_id = 0;
-    $numbered_row_selected = false;
-    $numbered_external_id = '';
-
-    $numbered_request = chatbot_chatgpt_numbered_shortcode_row_request( $tag );
-    if ( null !== $numbered_request ) {
-
-        $assistant_details = get_chatbot_chatgpt_assistant_by_key( $numbered_request );
-        $row_decision = chatbot_chatgpt_decide_shortcode_row( $tag, null, $assistant_details, null );
-        if ( 'unavailable' === $row_decision['result'] ) {
-            if ( ob_get_level() > 0 ) {
-                ob_end_clean();
-            }
-            return esc_html( chatbot_chatgpt_assistant_row_unavailable_message() );
-        }
-
-        $numbered_row_selected = true;
-        $assistant_row_id = $row_decision['row_id'];
-        $numbered_external_id = $row_decision['external_id'];
-        $assistant_details = $row_decision['row'];
-        $atts = chatbot_chatgpt_merge_assistant_row_into_atts( $atts, $assistant_details );
-        // Keep a real external ID. An empty or unrecognized value stays off the
-        // assistant API and must not be rewritten to the original chatbot here.
-        if ( '' !== $numbered_external_id ) {
-            $atts['assistant'] = $numbered_external_id;
-        }
-
-    }
-
-    // If the assistant is not set to 'original', 'primary', or 'alternate' then try to fetch the Assistant details.
-    // A numbered shortcode already selected its row, so a second lookup must not replace it.
-    if ( ! $numbered_row_selected && !empty($atts['assistant']) && strpos($atts['assistant'], 'asst_') === false && strpos($atts['assistant'], 'pmpt_') === false && strpos($atts['assistant'], 'ag:') === false && strpos($atts['assistant'], 'websearch') === false) {
-
-        // Initialize the Assistant details
-        $assistant_details = [];
-        
-        // Try to fetch the Assistant details from the Assistant table using the passed assistant $atts value
-        $assistantCommonName = $atts['assistant'];
-
-        // Utility
-        $assistant_details = get_chatbot_chatgpt_assistant_by_common_name($assistantCommonName);
-
-        // If no match is found, then the $assistant_details will be an empty array
-        if (empty($assistant_details)) {
-
-            // Set to original
-            $chatbot_chatgpt_assistant_alias = 'original'; // default value
-
-        } else {
-
-            $atts = chatbot_chatgpt_merge_assistant_row_into_atts( $atts, $assistant_details );
-
-            // Set the assistant_id
-            $atts['assistant'] = $assistant_details['assistant_id'];
-
-            $chatbot_chatgpt_assistant_alias = $assistant_details['assistant_id'];
-            $common_row_id = chatbot_chatgpt_loaded_row_id( $assistant_details );
-            if ( null !== $common_row_id ) {
-                $assistant_row_id = $common_row_id;
-            }
-
-        }
-
-    } elseif ( !empty($atts['assistant']) && ((strpos($atts['assistant'], 'asst_') !== false || strpos($atts['assistant'], 'pmpt_') !== false) || strpos($atts['assistant'], 'ag:') !== false || strpos($atts['assistant'], 'websearch') !== false) ) {
-
-        // Set the assistant_id
-        $chatbot_chatgpt_assistant_alias = $atts['assistant'];
-
-    } else {
-            
-            // Default to 'original'
-            $chatbot_chatgpt_assistant_alias = 'original'; // default value
-
+        $atts[$key] = htmlspecialchars(strip_tags($atts[$key] ?? ''), ENT_QUOTES, 'UTF-8');
     }
 
     // Validate and sanitize the style parameter - Ver 1.9.9
     $valid_styles = ['floating', 'embedded'];
     $chatbot_chatgpt_display_style = 'floating'; // default value
-
-    // Check if 'style' exists in $atts and is not null
     if (array_key_exists('style', $atts) && !is_null($atts['style'])) {
-        // Check if the provided style is valid
         if (in_array($atts['style'], $valid_styles)) {
-            // Sanitize and set the display style
             $chatbot_chatgpt_display_style = sanitize_text_field($atts['style']);
-            $kchat_settings['chatbot_chatgpt_display_style'] = $chatbot_chatgpt_display_style;
+            // back_trace('NOTICE', '$chatbot_chatgpt_display_style: ' . $chatbot_chatgpt_display_style);
         } else {
-            // Handle invalid style by logging an error or taking other actions
-            $chatbot_chatgpt_display_style = 'floating'; // default value
-            $kchat_settings['chatbot_chatgpt_display_style'] = $chatbot_chatgpt_display_style;
+            // back_trace('ERROR', 'Invalid display style: ' . $atts['style']);
         }
-        // Remove the 'style' key from the $atts array
-        unset($atts['style']);
     }
-
-    // See if there is a style transient already stored
-    // $temp_chatbot_chatgpt_display_style = get_chatbot_chatgpt_transients('display_style', $user_id, $page_id, $session_id, null);
-
-    // One bot per page, embedded over floating - Ver 2.1.6
-    // if ($kchat_settings['chatbot_chatgpt_display_style'] == 'floating' && $temp_chatbot_chatgpt_display_style == 'embedded') {
-    //     // End the shortcode processing
-    //     // return;
-    //     // $atts['style'] = 'embedded';
-    //     $chatbot_chatgpt_display_style = 'embedded';
-    //     $kchat_settings['chatbot_chatgpt_display_style'] = 'embedded';
-    // }
-
-    // Set the sanitized display style in $atts and $kchat_settings
-    $atts['chatbot_chatgpt_display_style'] = $chatbot_chatgpt_display_style;
-    $kchat_settings['chatbot_chatgpt_display_style'] = $chatbot_chatgpt_display_style;
 
     // Validate and sanitize the assistant parameter and set the assistant_id - Ver 1.9.9
     $valid_ids = ['original', 'primary', 'alternate'];
     $chatbot_chatgpt_assistant_alias = 'original'; // default value
     if (array_key_exists('assistant', $atts)) {
         $sanitized_assistant = sanitize_text_field($atts['assistant']);
-        if (in_array($sanitized_assistant, $valid_ids) || strpos($sanitized_assistant, 'asst_') === 0 || strpos($sanitized_assistant, 'pmpt_') === 0 || strpos($sanitized_assistant, 'ag:') === 0 || strpos($sanitized_assistant, 'websearch') === 0 ) {
+        if (in_array($sanitized_assistant, $valid_ids) || strpos($sanitized_assistant, 'asst_') === 0) {
             $chatbot_chatgpt_assistant_alias = $sanitized_assistant;
+            // back_trace('NOTICE', '$assistant_id: ' . $chatbot_chatgpt_assistant_alias);
         } else {
+            // back_trace('ERROR', 'Invalid $assistant_id: ' . $sanitized_assistant);
         }
     }
     $assistant_id = $chatbot_chatgpt_assistant_alias;
-
-    // An unrecognized external ID on a selected row is not an assistant API ID.
-    // Keep the stored value so later validation matches that row. Empty stays "original".
-    if ( $assistant_row_id > 0 && 'original' === $assistant_id ) {
-        $stored_external = $numbered_row_selected ? $numbered_external_id : '';
-        if ( ! $numbered_row_selected && isset( $atts['assistant'] ) && is_string( $atts['assistant'] ) ) {
-            $stored_external = trim( $atts['assistant'] );
-        }
-        if ( '' !== $stored_external ) {
-            $assistant_id = $stored_external;
-            $chatbot_chatgpt_assistant_alias = $stored_external;
-        }
-    }
     
     // Validate and sanitize the audience parameter - Ver 1.9.9
     $valid_audiences = ['all', 'logged-in', 'visitors'];
@@ -367,11 +154,9 @@ function chatbot_chatgpt_shortcode( $atts = [], $content = null, $tag = '' ) {
         $sanitized_audience = sanitize_text_field($atts['audience']);
         if (in_array($sanitized_audience, $valid_audiences)) {
             $chatbot_chatgpt_audience_choice = $sanitized_audience;
-            $kchat_settings['chatbot_chatgpt_audience_choice'] = $chatbot_chatgpt_audience_choice;
+            // back_trace('NOTICE', '$chatbot_chatgpt_audience_choice: ' . $chatbot_chatgpt_audience_choice);
         } else {
-            $chatbot_chatgpt_audience_choice = $chatbot_chatgpt_audience_choice_global;
-            $atts['audience'] = $chatbot_chatgpt_audience_choice_global;
-            $kchat_settings['chatbot_chatgpt_audience_choice'] = $chatbot_chatgpt_audience_choice_global;
+            // back_trace('ERROR', 'Invalid audience choice: ' . $sanitized_audience);
         }
     }
     
@@ -379,116 +164,55 @@ function chatbot_chatgpt_shortcode( $atts = [], $content = null, $tag = '' ) {
     $chatbot_chatgpt_hot_bot_prompt = ''; // default value
     if (array_key_exists('prompt', $atts)) {
         $chatbot_chatgpt_hot_bot_prompt = sanitize_text_field($atts['prompt']);
+        // back_trace('NOTICE', 'chatbot_chatgpt_hot_bot_prompt: ' . $chatbot_chatgpt_hot_bot_prompt);
     } elseif (isset($_GET['chatbot_prompt'])) {
         $chatbot_chatgpt_hot_bot_prompt = sanitize_text_field($_GET['chatbot_prompt']);
-    }
-    If (!empty($chatbot_chatgpt_hot_bot_prompt)) {
-        $chatbot_chatgpt_hot_bot_prompt = preg_replace("/^\\\\'|\\\\'$/", '', $chatbot_chatgpt_hot_bot_prompt);
+        // back_trace('NOTICE', 'chatbot_chatgpt_hot_bot_prompt: ' . $chatbot_chatgpt_hot_bot_prompt);
     }
 
     // Validate and sanitize the additional_instructions parameter - Ver 1.9.9
     $additional_instructions = ''; // default value
     if (array_key_exists('additional_instructions', $atts)) {
         $additional_instructions = sanitize_text_field($atts['additional_instructions']);
-        $kchat_settings['chatbot_chatgpt_additional_instructions'] = $additional_instructions;
+        // back_trace('NOTICE', '$additional_instructions: ' . $additional_instructions);
     }
 
     // Validate and sanitize the model parameter - Ver 1.9.9
-    // Only an explicit model attribute overrides a per-assistant model. Ver 2.5.6
-    $chatbot_chatgpt_model_is_explicit = isset( $atts['model'] );
     if (!isset($atts['model'])) {
-
-        $chatbot_ai_platform_choice = esc_attr(get_option('chatbot_ai_platform_choice', 'OpenAI'));
-
-        switch ($chatbot_ai_platform_choice) {
-            case 'OpenAI':
-                $model = chatbot_chatgpt_resolve_openai_chat_model();
-                break;
-            case 'NVIDIA':
-                $model = esc_attr(get_option('chatbot_nvidia_model_choice', 'nvidia/llama-3.1-nemotron-51b-instruct'));
-                break;
-            case 'Anthropic':
-                $model = esc_attr(get_option('chatbot_anthropic_model_choice', chatbot_anthropic_default_model()));
-                break;
-            case 'Google':
-                $model = esc_attr( chatbot_google_resolve_model() );
-                break;
-            case 'DeepSeek':
-                $model = esc_attr(get_option('chatbot_deepseek_model_choice', 'deepseek-chat'));
-                break;
-            case 'Mistral':
-                $model = esc_attr(get_option('chatbot_mistral_model_choice', 'mistral-small-latest'));
-                break;
-            case 'Markov Chain':
-                $model = esc_attr(get_option('chatbot_markov_chain_model_choice', 'markov-chain-flask'));
-                break;
-            case 'Transformer':
-                $model = esc_attr(get_option('chatbot_transformer_model_choice', 'lexical-context-model'));
-                break;
-            case 'Local Server':
-                $model = esc_attr(get_option('chatbot_local_model_choice', 'llama3.2-3b-instruct'));
-                break;
-            default:
-                $model = chatbot_chatgpt_resolve_openai_chat_model();
-        }
-
-        $kchat_settings['model'] = $model;
-        $kchat_settings['chatbot_chatgpt_model_choice'] = $model;
-        $assistant_details['model'] = $model;
-        $assistant_details['chatbot_chatgpt_model_choice'] = $model;
-        $kchat_settings['model'] = $model;
-        $kchat_settings['chatbot_chatgpt_model_choice'] = $model;
-
+        $model = esc_attr(get_option('chatbot_chatgpt_model_choice', 'gpt-3.5-turbo'));
+        $script_data_array['model'] = $model;
+        // DIAG - Diagnostics - Ver 1.9.4
+        // back_trace('NOTICE', 'Model (defaulting): ' . $model);
     } else {
-
         $model = sanitize_text_field($atts['model']);
-        if ( 'OpenAI' === esc_attr( get_option( 'chatbot_ai_platform_choice', 'OpenAI' ) ) ) {
-            if ( chatbot_chatgpt_is_openai_image_model( $model ) ) {
-                $model = chatbot_chatgpt_resolve_openai_image_model( $model );
-            } else {
-                $model = chatbot_chatgpt_resolve_openai_chat_model( $model );
-            }
-        }
-        $kchat_settings['model'] = $model;
-        $kchat_settings['chatbot_chatgpt_model_choice'] = $model;
-        $assistant_details['model'] = $model;
-        $assistant_details['chatbot_chatgpt_model_choice'] = $model;
-        $kchat_settings['model'] = $model;
-        $kchat_settings['chatbot_chatgpt_model_choice'] = $model;
-
+        $script_data_array['model'] = $model;
+        // DIAG - Diagnostics - Ver 1.9.4
+        // back_trace('NOTICE', 'Model: ' . $model);
     }
 
     // Validate and sanitize the voice parameter - Ver 1.9.9
-    $valid_voices = ['alloy', 'echo', 'fable', 'onyx', 'nova', 'shimmer', 'none'];
+    $valid_voices = ['alloy', 'echo', 'fable', 'onyx', 'nova', 'shimmer'];
     $voice = 'alloy'; // default value
     if (array_key_exists('voice', $atts)) {
         $sanitized_voice = sanitize_text_field($atts['voice']);
         if (in_array($sanitized_voice, $valid_voices)) {
             $voice = $sanitized_voice;
-            $kchat_settings['voice'] = $voice;
-            $kchat_settings['chatbot_chatgpt_voice_option'] = $voice;
-            $assistant_details['voice'] = $voice;
-            $assistant_details['chatbot_chatgpt_voice_option'] = $voice;
-            $kchat_settings['voice'] = $voice;
-            $kchat_settings['chatbot_chatgpt_voice_option'] = $voice;
+            // back_trace('NOTICE', '$voice: ' . $voice);
         } else {
             $voice = esc_attr(get_option('chatbot_chatgpt_voice_option', 'alloy'));
-            $kchat_settings['voice'] = $voice;
-            $kchat_settings['chatbot_chatgpt_voice_option'] = $voice;
-            $assistant_details['voice'] = $voice;
-            $assistant_details['chatbot_chatgpt_voice_option'] = $voice;
-            $kchat_settings['voice'] = $voice;
-            $kchat_settings['chatbot_chatgpt_voice_option'] = $voice;
+            // back_trace('NOTICE', 'Voice (defaulting): ' . $voice);
         }
     } else {
         $voice = esc_attr(get_option('chatbot_chatgpt_voice_option', 'alloy'));
-        $kchat_settings['voice'] = $voice;
-        $kchat_settings['chatbot_chatgpt_voice_option'] = $voice;
-        $assistant_details['voice'] = $voice;
-        $assistant_details['chatbot_chatgpt_voice_option'] = $voice;
-        $kchat_settings['voice'] = $voice;
-        $kchat_settings['chatbot_chatgpt_voice_option'] = $voice;
+        // back_trace('NOTICE', 'Voice (defaulting): ' . $voice);
     }
+    $script_data_array['voice'] = $voice;
+
+    // DIAG - Diagnostics - Ver 1.9.0
+    // back_trace( 'NOTICE', '$user_id: ' . $user_id);
+    // back_trace( 'NOTICE', '$page_id: ' . $page_id);
+    // back_trace( 'NOTICE', '$session_id: ' . $session_id);
+    // back_trace( 'NOTICE', '$script_data_array: ' . print_r($script_data_array, true));
 
     // Determine if the user is logged in
     $user_logged_in = is_user_logged_in();
@@ -497,6 +221,7 @@ function chatbot_chatgpt_shortcode( $atts = [], $content = null, $tag = '' ) {
             // Ok to proceed
         } else {
             // Not ok to proceed
+            // back_trace( 'NOTICE', 'User is logged in but the audience choice is not set to "all"');
             return;
         }
     } else {
@@ -504,19 +229,17 @@ function chatbot_chatgpt_shortcode( $atts = [], $content = null, $tag = '' ) {
             // Ok to proceed
         } else {
             // Not ok to proceed
+            // back_trace( 'NOTICE', 'User is not logged in but the audience choice is not set to "all"');
             return;
         }
     }
-
-    // Fetch the User ID - Updated Ver 2.3.6
-    // For anonymous users, user_id should be 0 (session_id is used in transient key via set_chatbot_chatgpt_transients)
-    // For logged-in users, user_id should be > 0 (WordPress user ID)
-    $user_id = get_current_user_id();
-    // Fetch the Kognetiks cookie
-    $session_id = kognetiks_get_unique_id();
-    // Keep user_id as 0 for anonymous users - don't replace with session_id
-
-    // Fetch the Page ID
+   
+    // Store the style and the assistant value - Ver 1.7.2
+    $user_id = get_current_user_id(); // Get current user ID
+    if (empty($user_id)) {
+        // Removed - Ver 1.9.0
+        // $user_id = $session_id; // Get the session ID if $user_id is not set
+    }
     $page_id = get_the_id(); // Get current page ID
     if (empty($page_id)) {
         // $page_id = get_queried_object_id(); // Get the ID of the queried object if $page_id is not set
@@ -524,12 +247,12 @@ function chatbot_chatgpt_shortcode( $atts = [], $content = null, $tag = '' ) {
         $page_id = get_the_id(); // Get current page ID
     }
 
-    // Fetch the Kognetiks cookie
-    $session_id = kognetiks_get_unique_id();
+    // DIAG - Diagnostics - Ver 1.9.1
+    // back_trace( 'NOTICE', 'LINE 145 $user_id: ' . $user_id);
+    // back_trace( 'NOTICE', 'LINE 146 $page_id: ' . $page_id);
 
-    // Set the display style and the assistant alias
     if ( $chatbot_chatgpt_assistant_alias == 'primary' ) {
-        $assistant_id = esc_attr(get_option('assistant_id', ''));
+        $assistant_id = esc_attr(get_option('chatbot_chatgpt_assistant_id', ''));
         $additional_instructions = esc_attr(get_option('chatbot_chatgpt_additional_instructions', ''));
     } elseif ( $chatbot_chatgpt_assistant_alias == 'alternate' ) {
         $assistant_id = esc_attr(get_option('chatbot_chatgpt_assistant_id_alternate', ''));
@@ -537,180 +260,54 @@ function chatbot_chatgpt_shortcode( $atts = [], $content = null, $tag = '' ) {
     } else {
         // Do nothing as either the assistant_id is set to the GPT Assistant ID or it is not set at all
         $additional_instructions = array_key_exists('instructions', $atts) ? sanitize_text_field($atts['instructions']) : '';
-        $additional_instructions = array_key_exists('additional_instructions', $atts) ? sanitize_text_field($atts['additional_instructions']) : '';
-        $additional_details['additional_instructions'] = $additional_instructions;
-        $kchat_settings['additional_instructions'] = $additional_instructions;
     }
 
-    //Do this for additional instructions - Ver 2.0.9
-    if (array_key_exists('additional_instructions', $atts)) {
+    set_chatbot_chatgpt_transients( 'display_style' , $chatbot_chatgpt_display_style, $user_id, $page_id, null, null );
+    set_chatbot_chatgpt_transients( 'assistant_alias' , $chatbot_chatgpt_assistant_alias, $user_id, $page_id, null, null );
+    set_chatbot_chatgpt_transients( 'model' , $model, $user_id, $page_id, null, null);
+    set_chatbot_chatgpt_transients( 'voice' , $voice, $user_id, $page_id, null, null);
 
-        $sanitized_additional_instructions = sanitize_text_field($atts['additional_instructions']);
-
-        if (is_user_logged_in()) {
-
-            $current_user_id = get_current_user_id();
-            $current_user = get_userdata($current_user_id);
-
-            // Determine what the field name is between the brackets
-            $user_field_name = '';
-            $user_field_name = substr($sanitized_additional_instructions, strpos($sanitized_additional_instructions, '[') + 1, strpos($sanitized_additional_instructions, ']') - strpos($sanitized_additional_instructions, '[') - 1);
-            // If $additional_instructions contains "[$user_field_name]" then replace with field from DB
-            if (strpos($sanitized_additional_instructions, '[' . $user_field_name . ']') !== false) {
-                $sanitized_additional_instructions = str_replace('[' . $user_field_name . ']', $current_user->$user_field_name, $sanitized_additional_instructions);
-            } else {
-                $sanitized_additional_instructions = str_replace('[' . $user_field_name . ']', '', $sanitized_additional_instructions);
-                // Remove the extra space when two spaces are present
-                $sanitized_additional_instructions = str_replace('  ', ' ', $sanitized_additional_instructions);
-                // Remove the extra space before punctuation including period, comma, exclamation mark, and question mark
-                $sanitized_additional_instructions = preg_replace('/\s*([.,!?])/', '$1', $sanitized_additional_instructions);
-            }
-
-        } else {
-
-            $user_field_name = '';
-            $user_field_name = substr($sanitized_additional_instructions, strpos($sanitized_additional_instructions, '[') + 1, strpos($sanitized_additional_instructions, ']') - strpos($sanitized_additional_instructions, '[') - 1);
-            $sanitized_additional_instructions = str_replace('[' . $user_field_name . ']', '', $sanitized_additional_instructions);
-            // Remove the extra space when two spaces are present
-            $sanitized_additional_instructions = str_replace('  ', ' ', $sanitized_additional_instructions);
-            // Remove the extra space before punctuation including period, comma, exclamation mark, and question mark
-            $sanitized_additional_instructions = preg_replace('/\s*([.,!?])/', '$1', $sanitized_additional_instructions);
-
-        }
-
-        $kchat_settings['additional_instructions'] = $sanitized_additional_instructions;
-        $assistant_details['additional_instructions'] = $sanitized_additional_instructions;
-        $kchat_settings['additional_instructions'] = $sanitized_additional_instructions;
-        $additional_instructions = $sanitized_additional_instructions;
-    
-    }    
-
-    // Fetch the User ID - Updated Ver 2.3.6
-    // For anonymous users, user_id should be 0 (session_id is used in transient key via set_chatbot_chatgpt_transients)
-    // For logged-in users, user_id should be > 0 (WordPress user ID)
-    $user_id = get_current_user_id();
-    // Fetch the Kognetiks cookie
-    $session_id = kognetiks_get_unique_id();
-    // Keep user_id as 0 for anonymous users - don't replace with session_id
-
-    // Check that $page_id is not empty or null - Ver 2.1.1.1
-    if (empty($page_id) || is_null($page_id)) {
-        $page_id = 999999;
-    }
-
-    // FIXME - Check for the presence of an embedded chatbot - Ver 2.1.7
-    // if (get_chatbot_chatgpt_transients('display_style', $user_id, $page_id, $session_id) == 'embedded') {
-    //     $chatbot_chatgpt_display_style = 'embedded';
-    //     return;
-    // }
-
-    set_chatbot_chatgpt_transients( 'display_style' , $chatbot_chatgpt_display_style, $user_id, $page_id, $session_id, null );
-    set_chatbot_chatgpt_transients( 'assistant_alias' , $chatbot_chatgpt_assistant_alias, $user_id, $page_id, $session_id, null );
-    
-    set_chatbot_chatgpt_transients( 'assistant_id', $assistant_id, $user_id, $page_id, $session_id, null);
-    set_chatbot_chatgpt_transients( 'assistant_row_id', chatbot_chatgpt_assistant_row_id_storage_string( $assistant_row_id ), $user_id, $page_id, $session_id, null);
-    set_chatbot_chatgpt_transients( 'thread_id', $thread_id, $user_id, $page_id, $session_id, null);
-
-    set_chatbot_chatgpt_transients( 'additional_instructions', $additional_instructions, $user_id, $page_id, $session_id, null);
-
-
-    // Set visitor and logged in user limits - Ver 2.0.1
-    $message_quota = chatbot_chatgpt_actor_message_quota( is_user_logged_in() );
-    $kchat_settings['chatbot_chatgpt_message_limit_setting'] = esc_attr( $message_quota['limit'] );
-    $kchat_settings['chatbot_chatgpt_message_limit_period_setting'] = esc_attr( $message_quota['period'] );
-    $kchat_settings['chatbot_chatgpt_display_message_count'] = esc_attr(get_option('chatbot_chatgpt_display_message_count', 'No'));
-
-    // Localize the data for the chatbot - Ver 2.1.1.1 - 2024 08 28 - THIS IS THE SPOT
-    $kchat_settings = array_merge($kchat_settings, array(
-        'chatbot_chatgpt_display_style' => $chatbot_chatgpt_display_style,
-        'chatbot_chatgpt_version' => $chatbot_chatgpt_plugin_version,
-        'plugins_url' => $chatbot_chatgpt_plugin_dir_url,
-        'ajax_url' => admin_url('admin-ajax.php'),
+    // DUPLICATE ADDED THIS HERE - VER 1.9.1
+    $script_data_array = array(
         'user_id' => $user_id,
         'page_id' => $page_id,
         'session_id' => $session_id,
         'thread_id' => $thread_id,
         'assistant_id' => $assistant_id,
-        'assistant_row_id' => chatbot_chatgpt_assistant_row_id_storage_string( $assistant_row_id ),
         'additional_instructions' => $additional_instructions,
         'model' => $model,
         'voice' => $voice,
-        'chatbot_chatgpt_timeout_setting' => (string) chatbot_chatgpt_get_ajax_timeout_seconds(),
-        'chatbot_chatgpt_avatar_icon_setting' => esc_attr(get_option('chatbot_chatgpt_avatar_icon_setting', '')),
-        'chatbot_chatgpt_custom_avatar_icon_setting' => esc_attr(get_option('chatbot_chatgpt_custom_avatar_icon_setting', '')),
-        'chatbot_chatgpt_avatar_greeting_setting' => esc_attr(get_option('chatbot_chatgpt_avatar_greeting_setting', 'Howdy!!! Great to see you today! How can I help you?')),
-        'chatbot_chatgpt_force_page_reload' => esc_attr(get_option('chatbot_chatgpt_force_page_reload', 'No')),
-        'chatbot_chatgpt_custom_error_message' => esc_attr(get_option('chatbot_chatgpt_custom_error_message', 'Your custom error message goes here.')),
-        'chatbot_chatgpt_appearance_open_icon' => esc_attr(get_option('chatbot_chatgpt_appearance_open_icon', '')),
-        'chatbot_chatgpt_appearance_collapse_icon' => esc_attr(get_option('chatbot_chatgpt_appearance_collapse_icon', '')),
-        'chatbot_chatgpt_appearance_erase_icon' => esc_attr(get_option('chatbot_chatgpt_appearance_erase_icon', '')),
-        'chatbot_chatgpt_appearance_mic_enabled_icon' => esc_attr(get_option('chatbot_chatgpt_appearance_mic_enabled_icon', '')),
-        'chatbot_chatgpt_appearance_mic_disabled_icon' => esc_attr(get_option('chatbot_chatgpt_appearance_mic_disabled_icon', '')),
-    ));
+    );
 
-    // Retrieve the bot name - Ver 2.0.5
-    $chatbot_ai_platform_choice = esc_attr(get_option('chatbot_ai_platform_choice', 'OpenAI'));
-    if ($chatbot_ai_platform_choice == 'OpenAI'){
-        $use_assistant_name = esc_attr(get_option('chatbot_chatgpt_display_custom_gpt_assistant_name', 'Yes'));
-    } elseif ($chatbot_ai_platform_choice == 'Azure OpenAI'){
-        $use_assistant_name = esc_attr(get_option('chatbot_azure_display_custom_gpt_assistant_name', 'Yes'));
-    } elseif ($chatbot_ai_platform_choice == 'Claude'){
-    } else {
-        $use_assistant_name = 'No';
-    }
+    // DIAG - Diagnostics - Ver 1.8.6
+    // back_trace( 'NOTICE', 'chatbot_chatgpt_shortcode - at line 230 of the function');
+    // back_trace( 'NOTICE', '$user_id: ' . $user_id);
+    // back_trace( 'NOTICE', '$page_id: ' . $page_id);
+    // back_trace( 'NOTICE', '$session_id: ' . $session_id);
+    // back_trace( 'NOTICE', '$thread_id: ' . $thread_id);
+    // back_trace( 'NOTICE', '$assistant_id: ' . $assistant_id);
+    // back_trace( 'NOTICE', '$script_data_array: ' . print_r($script_data_array, true));
 
-    // Assistant's Table Override - Ver 2.0.4
-    if (!empty($assistant_details['show_assistant_name'])) {
-        $use_assistant_name = $assistant_details['show_assistant_name'];
-    }
-
-    // FIXME - $assistant_id is empty - Ver 2.2.6
-    if ($use_assistant_name == 'Yes' && !empty($assistant_id) && $assistant_id !== 'original') {
-        // A numbered alias or Common Name selection has already loaded one row.
-        // Use that record's name so another row with the same pmpt_ ID cannot replace it.
-        // A raw assistant="pmpt_..." or "asst_..." leaves common_name empty and keeps the ID lookup.
-        // Azure still resolves through get_chatbot_chatgpt_assistant_name().
-        if ( 'OpenAI' === $chatbot_ai_platform_choice && ! empty( $assistant_details['common_name'] ) && is_string( $assistant_details['common_name'] ) ) {
-            $assistant_name = esc_attr( $assistant_details['common_name'] );
+    // Retrieve the bot name - Ver 1.1.0
+    // Get the Assistant's name - Ver 1.9.4
+    $use_assistant_name = esc_attr(get_option('chatbot_chatgpt_display_custom_gpt_assistant_name', 'No'));
+    if ($use_assistant_name == 'Yes' && $assistant_id != ''){
+        $assistant_name = esc_attr(get_chatbot_chatgpt_assistant_name($assistant_id));
+        if (!empty($assistant_name)) {
+            $bot_name = $assistant_name;
         } else {
-            $assistant_name = esc_attr(get_chatbot_chatgpt_assistant_name($assistant_id));
+            $bot_name = esc_attr(get_option('chatbot_chatgpt_bot_name', 'Kognetiks Chatbot'));
         }
-        $bot_name = !empty($assistant_name) ? $assistant_name : esc_attr(get_option('chatbot_chatgpt_bot_name', 'Kognetiks Chatbot'));
     } else {
         $bot_name = esc_attr(get_option('chatbot_chatgpt_bot_name', 'Kognetiks Chatbot'));
     }
 
-    // MOVED FURTHER DOWN - Ver 2.1.2 - 2024 08 28
-    // $kchat_settings['chatbot_chatgpt_version'] = $chatbot_chatgpt_plugin_version;
-    // $kchat_settings_json = wp_json_encode($kchat_settings);
-    // $escaped_kchat_settings_json = esc_js($kchat_settings_json);
-    // wp_add_inline_script('chatbot-chatgpt-local-js', 'if (typeof kchat_settings === "undefined") { var kchat_settings = ' . $escaped_kchat_settings_json . '; } else { kchat_settings = ' . $escaped_kchat_settings_json . '; }', 'before');
-    // wp_add_inline_script('chatbot-chatgpt-js', 'if (typeof kchat_settings === "undefined") { var kchat_settings = ' . $escaped_kchat_settings_json . '; } else { kchat_settings = ' . $escaped_kchat_settings_json . '; }', 'before');
-
     $chatbot_chatgpt_bot_prompt = esc_attr(get_option('chatbot_chatgpt_bot_prompt', 'Enter your question ...'));
-
-
-    // Define $kchat_settings_json before it's used in Hot Prompt block - Fix for undefined variable warning
-    // Ver 2.4.0 - Fix for undefined $kchat_settings_json variable
-    // Stage 6A.6 — HTML-safe JSON for wp_add_inline_script (same HEX strategy as OUT-007).
-    if (!isset($kchat_settings_json)) {
-        $kchat_settings_json = chatbot_chatgpt_encode_kchat_settings_for_script( $kchat_settings );
-    }
 
     // Hot Prompt the Chatbot - Ver 1.9.0
     if (!empty($chatbot_chatgpt_hot_bot_prompt)) {
-            wp_add_inline_script('chatbot-chatgpt-js', '
-            if (typeof kchat_settings === "undefined") { 
-                var kchat_settings = ' . $kchat_settings_json . '; 
-            } else { 
-                kchat_settings = ' . $kchat_settings_json . '; 
-            }
-            document.getElementById("chatbot-chatgpt-message").placeholder = ' . wp_json_encode( $chatbot_chatgpt_hot_bot_prompt, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT ) . ';
-        ', 'before');
+        wp_add_inline_script('chatbot-chatgpt', 'document.getElementById("chatbot-chatgpt-message").placeholder = "' . $chatbot_chatgpt_hot_bot_prompt . '";');
     }
-
-    // Assistant's Table Override - Ver 2.0.4
-    // FIXME - HOT BOT PROMPT
 
     // Allow File Uploads - Ver 1.9.0
     $chatbot_chatgpt_allow_file_uploads = 'No';
@@ -723,12 +320,6 @@ function chatbot_chatgpt_shortcode( $atts = [], $content = null, $tag = '' ) {
 
     if (strpos($chatbot_chatgpt_assistant_alias,'asst_') !== false) {
         $chatbot_chatgpt_allow_file_uploads = esc_attr(get_option('chatbot_chatgpt_allow_file_uploads', 'No'));
-
-        // Assistant's Table Override - Ver 2.0.4
-        if ( !empty($assistant_details['allow_file_uploads']) ) {
-            $chatbot_chatgpt_allow_file_uploads = $assistant_details['allow_file_uploads'];
-        }
-
         $chatbot_chatgpt_allow_mp3_uploads = 'No';
     }
 
@@ -743,53 +334,20 @@ function chatbot_chatgpt_shortcode( $atts = [], $content = null, $tag = '' ) {
         $chatbot_chatgpt_allow_mp3_uploads = 'No';
     }
 
-    if (strpos($model, 'gpt-4o') !== false) {
-        $chatbot_chatgpt_allow_file_uploads = esc_attr(get_option('chatbot_chatgpt_allow_file_uploads', 'No'));
-        $chatbot_chatgpt_allow_mp3_uploads = 'No';
-    }
-
-    if (strpos($chatbot_chatgpt_assistant_alias, 'asst_') !== false) {
-        $chatbot_chatgpt_allow_file_uploads = esc_attr(get_option('chatbot_chatgpt_allow_file_uploads', 'No'));
-        $chatbot_chatgpt_allow_mp3_uploads = 'No';
-    }
-
-    // FIXME - Allow File Uploads - Ver 2.2.6
-    // $chatbot_chatgpt_allow_file_uploads = 'Yes';
-
-    // Allow Upload Files - Ver 2.0.4
-    $chatbot_chatgpt_allow_file_uploads = !empty($assistant_details['allow_file_uploads']) ? $assistant_details['allow_file_uploads'] : $chatbot_chatgpt_allow_file_uploads;
-
-    // Allow Read Aloud - Ver 2.0.5
+    // Allow Read Aloud - Ver 1.9.0
     $chatbot_chatgpt_read_aloud_option = esc_attr(get_option('chatbot_chatgpt_read_aloud_option', 'yes'));
-    // Assistant's Table Override - Ver 2.0.4
-    $chatbot_chatgpt_read_aloud_option = !empty($assistant_details['allow_read_allow']) ? $assistant_details['allow_read_allow'] : $chatbot_chatgpt_read_aloud_option;
-
-    // Allow Download Transcript - Ver 2.0.5
-    $chatbot_chatgpt_allow_download_transcript = esc_attr(get_option('chatbot_chatgpt_allow_download_transcript', 'Yes'));
-    // Check if the key exists and is not empty, otherwise use default
-    $chatbot_chatgpt_allow_download_transcript = isset($assistant_details['allow_transcript_downloads']) && !empty($assistant_details['allow_transcript_downloads']) ? $assistant_details['allow_transcript_downloads'] : $chatbot_chatgpt_allow_download_transcript;
-
-    // Force Page Reload on Conversation Clear - Ver 2.0.4
-    $chatbot_chatgpt_force_page_reload = esc_attr(get_option('chatbot_chatgpt_force_page_reload', 'No'));
-
-    // Conversation Continuation - Ver 2.0.7
-    $chatbot_chatgpt_conversation_continuation = esc_attr(get_option('chatbot_chatgpt_conversation_continuation', 'Off'));
-
-    // Assistant's Table Override - Ver 2.0.4
-    // FIXME - FORCE PAGE RELOAD
 
     // Assume that the chatbot is NOT using KFlow - Ver 1.9.5
-    $kflow_enabled = false;
-    $kflow_enabled = esc_attr(get_option( 'kflow_flow_mode', false ));
+    $use_flow = 'No';
 
     // Retrieve the custom buttons on/off setting - Ver 1.6.5
     // $chatbot_chatgpt_enable_custom_buttons = esc_attr(get_option('chatbot_chatgpt_enable_custom_buttons', 'Off'));
 
     // KFlow - Call kflow_prompt_and_response() - Ver 1.9.5
-    if (function_exists('kflow_prompt_and_response') && !empty($atts['sequence']) && $kflow_enabled) {
+    if (function_exists('kflow_prompt_and_response') and !empty($atts['sequence'])) {
 
         // BELT & SUSPENDERS - Ver 1.9.5
-        $kflow_enabled = true;
+        $use_flow = 'Yes';
 
         // Get the sequence ID
         $sequence_id = array_key_exists('sequence', $atts) ? sanitize_text_field($atts['sequence']) : '';
@@ -807,6 +365,11 @@ function chatbot_chatgpt_shortcode( $atts = [], $content = null, $tag = '' ) {
 
         // Get the first prompt
         $kflow_prompt = $kflow_data['Prompts'][0];
+
+        // DIAG - Diagnostics - Ver 1.9.5
+        // back_trace( 'NOTICE', '$kflow_data: ' . print_r($kflow_data, true));
+        // back_trace( 'NOTICE', '$script_data_array: ' . print_r($script_data_array, true));
+        // back_trace( 'NOTICE', '$kflow_prompt: ' . $kflow_prompt);
 
         // A prompt was returned
         if ( $kflow_prompt != '' ) {
@@ -829,15 +392,15 @@ function chatbot_chatgpt_shortcode( $atts = [], $content = null, $tag = '' ) {
         } else {
 
             // BELT & SUSPENDERS - Ver 1.9.5
-            $kflow_enabled = false;
+            $use_flow = 'No';
 
             // No prompt was returned
             // Use the default prompt
             $chatbot_chatgpt_hot_bot_prompt = '';
 
             // BELT & SUSPENDERS - Ver 1.9.5
-            // $model = esc_attr(get_option('chatbot_chatgpt_model_choice', 'gpt-3.5-turbo'));
-            // $kchat_settings['model'] = $model;
+            $model = esc_attr(get_option('chatbot_chatgpt_model_choice', 'gpt-3.5-turbo'));
+            $script_data_array['model'] = $model;
 
         }
 
@@ -845,196 +408,50 @@ function chatbot_chatgpt_shortcode( $atts = [], $content = null, $tag = '' ) {
 
         // Handle the case where the function does not exist
         // Throw an error or return a default value, etc.
-        // Do nothing
+        // DIAG - Diagnostics - Ver 1.9.5
+        // back_trace( 'WARNING', 'kflow modules not installed');
 
     }
-    
-    // Miscellaneous Other Setting to pass to localStorage - Ver 2.0.5
-    $chatbot_chatgpt_width_setting = esc_attr(get_option('chatbot_chatgpt_width_setting', 'Narrow'));
-    // $assistant_details['chatbot_chatgpt_width_setting'] = $chatbot_chatgpt_width_setting;
-    $kchat_settings['chatbot_chatgpt_width_setting'] = $chatbot_chatgpt_width_setting;
-
-    $chatbot_chatgpt_start_status = esc_attr(get_option('chatbot_chatgpt_start_status', 'open'));
-    // $assistant_details['chatbot_chatgpt_start_status'] = $chatbot_chatgpt_start_status;
-    $kchat_settings['chatbot_chatgpt_start_status'] = $chatbot_chatgpt_start_status;
-
-    $chatbot_chatgpt_start_status_new_visitor = esc_attr(get_option('chatbot_chatgpt_start_status_new_visitor', 'closed'));
-    // $assistant_details['chatbot_chatgpt_start_status_new_visitor'] = $chatbot_chatgpt_start_status_new_visitor;
-    $kchat_settings['chatbot_chatgpt_start_status_new_visitor'] = $chatbot_chatgpt_start_status_new_visitor;
-
-    // Fetch and update initial greeting
-    $assistant_details = options_helper($assistant_details, 'initial_greeting', 'Hello! How can I help you today?');
-    // Fetch and update subsequent greeting
-    $assistant_details = options_helper($assistant_details, 'subsequent_greeting', 'Hello again! How can I help you?');
-
-    // Use enqueue_greetings_script and handle its return
-    $modified_greetings = enqueue_greetings_script($assistant_details['initial_greeting'], $assistant_details['subsequent_greeting']);
-
-    // Assuming enqueue_greetings_script returns an associative array with 'initial_greeting' and 'subsequent_greeting' keys
-    if (is_array($modified_greetings) && isset($modified_greetings['initial_greeting']) && isset($modified_greetings['subsequent_greeting'])) {
-        $assistant_details['initial_greeting'] = $modified_greetings['initial_greeting'];
-        $assistant_details['subsequent_greeting'] = $modified_greetings['subsequent_greeting'];
-    }
-
-    $assistant_details['chatbot_chatgpt_initial_greeting'] = $assistant_details['initial_greeting'];
-    $kchat_settings['chatbot_chatgpt_initial_greeting'] = $assistant_details['initial_greeting'];
-
-    $assistant_details['chatbot_chatgpt_subsequent_greeting'] = $assistant_details['subsequent_greeting'];
-    $kchat_settings['chatbot_chatgpt_subsequent_greeting'] = $assistant_details['subsequent_greeting'];
-
-    // Last chance to set localStorage - Ver 2.0.5
-    // $assistant_details['style'] = !empty($assistant_details['style']) ? $assistant_details['style'] : esc_attr(get_option('chatbot_chatgpt_display_style', 'floating'));
-    // $kchat_settings['chatbot_chatgpt_display_style'] = $assistant_details['style'];
-
-    $assistant_details['audience'] = !empty($assistant_details['audience']) ? $assistant_details['audience'] : esc_attr(get_option('chatbot_chatgpt_audience_choice', 'All'));
-    $kchat_settings['chatbot_chatgpt_audience_choice'] = $assistant_details['audience'];
-    
-    $assistant_details['voice'] = !empty($assistant_details['voice']) ? $assistant_details['voice'] : esc_attr(get_option('chatbot_chatgpt_voice_option', 'alloy'));
-    $kchat_settings['chatbot_chatgpt_voice_option'] = $assistant_details['voice'];
-    $kchat_settings['voice'] = $assistant_details['voice'];
-    set_chatbot_chatgpt_transients('voice', $assistant_details['voice'], $user_id, $page_id, $session_id, null);
-
-    $assistant_details['allow_file_uploads'] = !empty($assistant_details['allow_file_uploads']) ? $assistant_details['allow_file_uploads'] : esc_attr(get_option('chatbot_chatgpt_allow_file_uploads', 'No'));
-    $kchat_settings['chatbot_chatgpt_allow_file_uploads'] = $assistant_details['allow_file_uploads'];
-
-    $chatbot_chatgpt_allow_file_uploads = $assistant_details['allow_file_uploads'];
-
-    $assistant_details['allow_mp3_uploads'] = !empty($assistant_details['allow_mp3_uploads']) ? $assistant_details['allow_mp3_uploads'] : esc_attr(get_option('chatbot_chatgpt_allow_mp3_uploads', 'No'));
-    $kchat_settings['chatbot_chatgpt_allow_mp3_uploads'] = $assistant_details['allow_mp3_uploads'];
-
-    $assistant_details['allow_read_aloud'] = !empty($assistant_details['allow_read_aloud']) ? $assistant_details['allow_read_aloud'] : esc_attr(get_option('chatbot_chatgpt_read_aloud_option', 'yes'));
-    $kchat_settings['chatbot_chatgpt_read_aloud_option'] = $assistant_details['allow_read_aloud'];
-
-    $assistant_details['allow_transcript_downloads'] = !empty($assistant_details['allow_transcript_downloads']) ? $assistant_details['allow_transcript_downloads'] : esc_attr(get_option('chatbot_chatgpt_allow_download_transcript', 'Yes'));
-    $kchat_settings['chatbot_chatgpt_allow_download_transcript'] = $assistant_details['allow_transcript_downloads'];
-
-    $assistant_details['additional_instructions'] = !empty($assistant_details['additional_instructions']) ? $assistant_details['additional_instructions'] : esc_attr(get_option('chatbot_chatgpt_additional_instructions', ''));
-    $kchat_settings['chatbot_chatgpt_additional_instructions'] = $assistant_details['additional_instructions'];
-
-    $assistant_details['force_page_reload'] = !empty($assistant_details['force_page_reload']) ? $assistant_details['force_page_reload'] : esc_attr(get_option('chatbot_chatgpt_force_page_reload', 'No'));
-    $kchat_settings['chatbot_chatgpt_force_page_reload'] = $assistant_details['force_page_reload'];
-
-    $assistant_details['conversation_continuation'] = !empty($assistant_details['conversation_continuation']) ? $assistant_details['conversation_continuation'] : esc_attr(get_option('chatbot_chatgpt_conversation_continuation', 'Off'));
-    $kchat_settings['chatbot_chatgpt_conversation_continuation'] = $assistant_details['conversation_continuation'];
-
-    $assistant_details['width'] = !empty($assistant_details['width']) ? $assistant_details['width'] : esc_attr(get_option('chatbot_chatgpt_width_setting', '300'));
-    $kchat_settings['chatbot_chatgpt_width_setting'] = $assistant_details['width'];
-
-    $assistant_details['common_name'] = !empty($assistant_details['common_name']) ? $assistant_details['common_name'] : esc_attr(get_option('chatbot_chatgpt_bot_name', 'Kognetiks Chatbot'));
-    $kchat_settings['chatbot_chatgpt_bot_name'] = $assistant_details['common_name'];
-    $kchat_settings['chatbot_chatgpt_bot_name'] = !empty($assistant_details['common_name']) ? $assistant_details['common_name'] : esc_attr(get_option('chatbot_chatgpt_bot_name', 'Kognetiks Chatbot'));
-
-    // THIS WAS HIGHER UP
-    $kchat_settings['chatbot_chatgpt_version'] = $chatbot_chatgpt_plugin_version;
-
-    // The shortcode replaces the enqueue script's kchat_settings. Include the same nonces so Send still has a token. - Ver 2.5.1
-    $kchat_settings = array_merge(
-        $kchat_settings,
-        chatbot_chatgpt_get_ajax_nonces(),
-        array( 'nonce_timestamp' => time() * 1000 )
-    );
-
-    // Stage 6A.6 — HTML-safe JSON for wp_add_inline_script HTML <script> sinks.
-    $kchat_settings_json = chatbot_chatgpt_encode_kchat_settings_for_script( $kchat_settings );
-    wp_add_inline_script('chatbot-chatgpt-local-js', 'if (typeof kchat_settings === "undefined") { var kchat_settings = ' . $kchat_settings_json . '; } else { kchat_settings = ' . $kchat_settings_json . '; }', 'before');
-    wp_add_inline_script('chatbot-chatgpt-js', 'if (typeof kchat_settings === "undefined") { var kchat_settings = ' . $kchat_settings_json . '; } else { kchat_settings = ' . $kchat_settings_json . '; }', 'before');
-
-    $kchat_settings['chatbot_chatgpt_avatar_icon_setting'] = esc_attr(get_option('chatbot_chatgpt_avatar_icon_setting', ''));
-    $kchat_settings['chatbot_chatgpt_custom_avatar_icon_setting'] = esc_attr(get_option('chatbot_chatgpt_custom_avatar_icon_setting', ''));
-
-    $kchat_settings_script_json = chatbot_chatgpt_encode_kchat_settings_for_script( $kchat_settings );
-
-    ?>
-    <script type="text/javascript">
-        document.addEventListener("DOMContentLoaded", function() {
-            let kchat_settings = <?php echo $kchat_settings_script_json; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- HTML-safe JSON from chatbot_chatgpt_encode_kchat_settings_for_script(). ?>;
-            if (kchat_settings && typeof kchat_settings === "object") {
-                // Resolve LocalStorage - Ver 2.1.1.1.R2
-                const includeKeys = [
-                    'chatbot_chatgpt_last_reset',
-                    'chatbot_chatgpt_message_count',
-                    'chatbot_chatgpt_display_message_count',
-                    'chatbot_chatgpt_message_limit_setting',
-                    'chatbot_chatgpt_message_limit_period_setting',
-                    'chatbot_chatgpt_start_status',
-                    'chatbot_chatgpt_start_status_new_visitor',
-                    'chatbot_chatgpt_opened',
-                    'chatbot_chatgpt_last_reset'
-                ];
-                Object.keys(kchat_settings).forEach(function(key) {
-                    if (includeKeys.includes(key)) {
-                        localStorage.setItem(key, kchat_settings[key]);
-                        // DiAG - Diagnostics - Ver 2.4.5
-                        // console.log("Chatbot: NOTICE: chatbot-shortcode.php - Key: " + key + " Value: " + kchat_settings[key]);
-                    }
-                });
-                // Dispatch custom event after setting localStorage keys
-                document.dispatchEvent(new Event('kchat_settingsSet'));
-            }
-        });
-    </script>
-    <?php
-
-    // Fetch the User ID - Updated Ver 2.3.6
-    // For anonymous users, user_id should be 0 (session_id is used in transient key via set_chatbot_chatgpt_transients)
-    // For logged-in users, user_id should be > 0 (WordPress user ID)
-    $user_id = get_current_user_id();
-    // Fetch the Kognetiks cookie
-    $session_id = kognetiks_get_unique_id();
-    // Keep user_id as 0 for anonymous users - don't replace with session_id
-
-    // Generate a unique cache-busting parameter
-    $cache_buster = '?cb=' . time();
-
-    // Speech Recognition - Ver 2.1.5.1
-    $chatbot_chatgpt_speech_recognition = esc_attr(get_option('chatbot_chatgpt_speech_recognition', 'No'));
-    // Glyph rendering follows the chatbot instance. Pages without one do not load MathJax.
-    enqueue_mathjax_with_custom_config();
 
     // Depending on the style, adjust the output - Ver 1.7.1
     if ($chatbot_chatgpt_display_style == 'embedded') {
         // Code for embed style ('embedded' is the alternative style)
         // Store the style and the assistant value - Ver 1.7.2
-        set_chatbot_chatgpt_transients( 'display_style' , $chatbot_chatgpt_display_style, $user_id, $page_id, $session_id, null );
-        set_chatbot_chatgpt_transients( 'assistant_alias' , $chatbot_chatgpt_assistant_alias, $user_id, $page_id, $session_id, null );
-        chatbot_chatgpt_store_shortcode_model( $model, $chatbot_chatgpt_model_is_explicit, $user_id, $page_id, $session_id );
-        set_chatbot_chatgpt_transients( 'voice' , $voice, $user_id, $page_id, $session_id, null);
-        set_chatbot_chatgpt_transients( 'assistant_name' , $bot_name, $user_id, $page_id, $session_id, null);
-        // OUTSIDE THE IF STATEMENT - Ver 2.0.5 - 2024 07 05
-        // ob_start();
+        set_chatbot_chatgpt_transients( 'display_style' , $chatbot_chatgpt_display_style, $user_id, $page_id, null, null );
+        set_chatbot_chatgpt_transients( 'assistant_alias' , $chatbot_chatgpt_assistant_alias, $user_id, $page_id, null, null );
+        set_chatbot_chatgpt_transients( 'model' , $model, $user_id, $page_id, null, null);
+        set_chatbot_chatgpt_transients( 'voice' , $voice, $user_id, $page_id, null, null);
+        set_chatbot_chatgpt_transients( 'assistant_name' , $bot_name, $user_id, $page_id, null, null);
+        ob_start();
         ?>
-        <div id="chatbot-chatgpt" style="display: flex;" class="chatbot-embedded-style chatbot-full chatbot-chatgpt-root"<?php
-        if ( function_exists( 'chatbot_chatgpt_conversation_v2_print_widget_attributes' ) ) {
-            chatbot_chatgpt_conversation_v2_print_widget_attributes( $user_id, $session_id, $page_id, $assistant_id, $assistant_row_id );
-        }
-        ?> data-cache-buster="<?php echo esc_attr( (string) time() ); ?>">
-        <script>
-            jQuery(document).ready(function($) {
-                $('#chatbot-chatgpt').removeClass('chatbot-floating-style').addClass('chatbot-embedded-style');
+        <div id="chatbot-chatgpt"  style="display: flex;" class="embedded-style chatbot-full">
+        <!-- <script>
+            $(document).ready(function() {
+                $('#chatbot-chatgpt').removeClass('floating-style').addClass('embedded-style');
             });
-        </script>
+        </script> -->
         <!-- REMOVED FOR EMBEDDED -->
         <?php
-        // if ( $use_assistant_name == 'Yes' ) {
-        //     echo '<div id="chatbot-chatgpt-header-embedded">';
-        //     echo '<div id="chatbot-chatgpt-title" class="title">' . strip_tags($bot_name) . '</div>';
-        //     echo '</div>';
-        // } else {
+        if ( $use_assistant_name == 'Yes' ) {
             echo '<div id="chatbot-chatgpt-header-embedded">';
-            echo '<div id="chatbot-chatgpt-title" class="title">' . esc_html( wp_strip_all_tags( $bot_name ) ) . '</div>';
+            echo '<div id="chatgptTitle" class="title">' . $bot_name . '</div>';
             echo '</div>';
-        // }
+        } else {
+            // DO NOTHING
+        }
         ?>
-        <div id="chatbot-chatgpt-conversation" class="chatbot-chatgpt-conversation"></div>
-        <div id="chatbot-chatgpt-input">
-            <div id="chatbot-chatgpt-input-area">
+        <div id="chatbot-chatgpt-conversation"></div>
+        <div id="chatbot-chatgpt-input" style="display: flex; justify-content: center; align-items: start; gap: 5px; width: 100%;">
+            <div style="flex-grow: 1; max-width: 95%;">
                 <label for="chatbot-chatgpt-message"></label>
                 <?php
                     // FIXME - ADD THIS TO FLOATING STYLE BELOW - Ver 1.9.5
                     // Kick off Flow - Ver 1.9.5
-                    if ($kflow_enabled == true and !empty($sequence_id)) {
+                    if ($use_flow == 'Yes' and !empty($sequence_id)) {
+                        // back_trace( 'NOTICE', 'Kick off Flow');
+                        // back_trace( 'NOTICE', 'chatbot_chatgpt_hot_bot_prompt: ' . $chatbot_chatgpt_hot_bot_prompt);
                         // Store the prompt in a hidden input instead of directly in the textarea
-                        echo "<input type='hidden' id='chatbot-chatgpt-message' value='" . esc_attr($chatbot_chatgpt_hot_bot_prompt) . "'>";
+                        echo "<input type='hidden' id='chatbot-chatgpt-message' value='" . htmlspecialchars($chatbot_chatgpt_hot_bot_prompt, ENT_QUOTES) . "'>";
                         // echo "<textarea id='chatbot-chatgpt-message' rows='2' placeholder='$chatbot_chatgpt_bot_prompt' style='width: 95%;'></textarea>";
                         echo "<script>
                         document.addEventListener('DOMContentLoaded', function() {
@@ -1044,23 +461,26 @@ function chatbot_chatgpt_shortcode( $atts = [], $content = null, $tag = '' ) {
                                 submitButton.addEventListener('click', function() {
                                     // Use the value from the hidden input when submitting
                                     var promptToSubmit = hiddenInput.value;
-
+                                    // Now, add your logic here to handle promptToSubmit
+                                    // For example, you might want to call an AJAX function and pass promptToSubmit as data
                                 });
+                    
                                 // Optionally trigger the click if you need to automatically submit on page load
                                 setTimeout(function() {
-                                    submitButton.click(); // Use plain JS click
+                                    submitButton.click();
                                 }, 500); // Delay of 1 second
                             }
                         });
                         </script>";
                     }
                     // Preload with a prompt if it is set - Ver 1.9.5
-                    if ($kflow_enabled != true and !empty($chatbot_chatgpt_hot_bot_prompt)) {
-                        // DIAG - Diagnostics - Ver 2.4.5
+                    if ($use_flow != 'Yes' and !empty($chatbot_chatgpt_hot_bot_prompt)) {
+                        // DIAG - Diagnostics - Ver 1.9.0
+                        // back_trace( 'NOTICE', 'chatbot_chatgpt_bot_prompt: ' . $chatbot_chatgpt_bot_prompt);
                         $rows = esc_attr(get_option('chatbot_chatgpt_input_rows', '2'));
-                        $chatbot_chatgpt_bot_prompt = sanitize_text_field($chatbot_chatgpt_bot_prompt);
-                        $chatbot_chatgpt_hot_bot_prompt = sanitize_text_field($chatbot_chatgpt_hot_bot_prompt);
-                        echo "<textarea id='chatbot-chatgpt-message' rows='". esc_attr($rows) . "' placeholder='" . esc_attr($chatbot_chatgpt_bot_prompt) . "' style='width: 95%;'>" . esc_textarea($chatbot_chatgpt_hot_bot_prompt) . "</textarea>";
+                        $chatbot_chatgpt_bot_prompt = esc_attr(sanitize_text_field($chatbot_chatgpt_bot_prompt));
+                        $chatbot_chatgpt_hot_bot_prompt = esc_attr(sanitize_text_field($chatbot_chatgpt_hot_bot_prompt));
+                        echo "<textarea id='chatbot-chatgpt-message' rows='$rows' placeholder='$chatbot_chatgpt_bot_prompt' style='width: 95%;'>$chatbot_chatgpt_hot_bot_prompt</textarea>";
                         echo "<script>
                         document.addEventListener('DOMContentLoaded', function() {
                             var textarea = document.getElementById('chatbot-chatgpt-message');
@@ -1070,33 +490,30 @@ function chatbot_chatgpt_shortcode( $atts = [], $content = null, $tag = '' ) {
                             setTimeout(function() {
                                 var submitButton = document.getElementById('chatbot-chatgpt-submit');
                                 if (submitButton) {
-                                    submitButton.click(); // Use plain JS click
+                                    submitButton.click();
                                 }
                             }, 500); // Delay of 1 second
                         });
                         </script>";
                     } else {
-                        // DIAG - Diagnostics - Ver 2.4.5
+                        // DIAG - Diagnostics - Ver 1.9.5
+                        // back_trace( 'NOTICE', 'chatbot_chatgpt_bot_prompt: ' . $chatbot_chatgpt_bot_prompt);
                         $rows = esc_attr(get_option('chatbot_chatgpt_input_rows', '2'));
                         $chatbot_chatgpt_bot_prompt = esc_attr(sanitize_text_field($chatbot_chatgpt_bot_prompt));
-                        // Assistant's Table Override - Ver 2.0.4
-                        if ( !empty($assistant_details['placeholder_prompt']) ) {
-                            $chatbot_chatgpt_bot_prompt = $assistant_details['placeholder_prompt'];
-                        }
                         $chatbot_chatgpt_hot_bot_prompt = esc_attr(sanitize_text_field($chatbot_chatgpt_hot_bot_prompt));
-                        echo "<center><textarea id='chatbot-chatgpt-message' rows='" . esc_attr($rows) . "' placeholder='" . esc_attr($chatbot_chatgpt_bot_prompt) . "' style='width: 95%;'></textarea></center>";
+                        echo "<center><textarea id='chatbot-chatgpt-message' rows='$rows' placeholder='$chatbot_chatgpt_bot_prompt' style='width: 95%;'></textarea></center>";
                     }
                 ?>
             </div>
         </div>
-        <div id="chatbot-chatgpt-buttons-container">
+        <div id="chatbot-chatgpt-buttons-container" style="justify-content: center; flex-grow: 0; display: flex; flex-direction: row; align-items: center; gap: 5px;">
             <button id="chatbot-chatgpt-submit" title="Send Message">
-                <img decoding="async" src="<?php echo esc_url( chatbot_chatgpt_appearance_icon_path('send_icon') ); ?>" alt="Send">
+                <img src="<?php echo plugins_url('../assets/icons/send_FILL0_wght400_GRAD0_opsz24.png', __FILE__); ?>" alt="Send">
             </button>
             <?php if ($chatbot_chatgpt_allow_file_uploads == 'Yes'): ?>
                 <input type="file" id="chatbot-chatgpt-upload-file-input" name="file[]" style="display: none;" multiple="multiple" />
                 <button id="chatbot-chatgpt-upload-file" title="Upload Files">
-                    <img decoding="async" src="<?php echo esc_url( chatbot_chatgpt_appearance_icon_path('attach_icon') ); ?>" alt="Upload File">
+                    <img src="<?php echo plugins_url('../assets/icons/attach_file_FILL0_wght400_GRAD0_opsz24.png', __FILE__); ?>" alt="Upload File">
                 </button>
                 <script type="text/javascript">
                     document.getElementById('chatbot-chatgpt-upload-file').addEventListener('click', function() {
@@ -1107,7 +524,7 @@ function chatbot_chatgpt_shortcode( $atts = [], $content = null, $tag = '' ) {
             <?php if ($chatbot_chatgpt_allow_mp3_uploads == 'Yes'): ?>
                 <input type="file" id="chatbot-chatgpt-upload-mp3-input" name="file[]" style="display: none;" />
                 <button id="chatbot-chatgpt-upload-mp3" title="Upload an Audio/Video">
-                    <img decoding="async" src="<?php echo esc_url( chatbot_chatgpt_appearance_icon_path('attach_icon') ); ?>" alt="Upload MP3">
+                    <img src="<?php echo plugins_url('../assets/icons/attach_file_FILL0_wght400_GRAD0_opsz24.png', __FILE__); ?>" alt="Upload MP3">
                 </button>
                 <script type="text/javascript">
                     document.getElementById('chatbot-chatgpt-upload-mp3').addEventListener('click', function() {
@@ -1116,34 +533,19 @@ function chatbot_chatgpt_shortcode( $atts = [], $content = null, $tag = '' ) {
                 </script>
             <?php endif; ?>
             <button id="chatbot-chatgpt-erase-btn" title="Clear Conversation">
-                <img decoding="async" src="<?php echo esc_url( chatbot_chatgpt_appearance_icon_path('erase_icon') ); ?>" alt="Erase Conversation">
+                <img src="<?php echo plugins_url('../assets/icons/delete_FILL0_wght400_GRAD0_opsz24.png', __FILE__); ?>" alt="Erase Conversation">
             </button>
-            <?php if ($chatbot_chatgpt_read_aloud_option == 'yes' && $voice != 'none'): ?>
+            <?php if ($chatbot_chatgpt_read_aloud_option == 'yes'): ?>
                 <button id="chatbot-chatgpt-text-to-speech-btn" title="Read Aloud">
-                    <img decoding="async" src="<?php echo esc_url( chatbot_chatgpt_appearance_icon_path('read_aloud_icon') ); ?>" alt="Read Out Loud">
+                    <img src="<?php echo plugins_url('../assets/icons/text_to_speech_FILL0_wght400_GRAD0_opsz24.png', __FILE__); ?>" alt="Read Out Loud">
                 </button>
             <?php endif; ?>
-            <?php if ($chatbot_chatgpt_speech_recognition == 'Yes'): ?>
-                <button id="chatbot-chatgpt-speech-recognition-btn" title="Use your microphone">
-                    <img decoding="async" src="<?php echo esc_url( chatbot_chatgpt_appearance_icon_path('mic_enabled_icon') ); ?>" alt="Speech Recognition">
-                </button>
-            <?php endif; ?>
-            <?php if ($chatbot_chatgpt_allow_download_transcript == 'Yes'): ?>
-                <button id="chatbot-chatgpt-download-transcript-btn" class="chatbot-chatgpt-download-transcript-btn" title="Download Transcript">
-                    <img decoding="async" src="<?php echo esc_url( chatbot_chatgpt_appearance_icon_path('download_icon') ); ?>" alt="Download Transcript">
-                </button>
-            <?php endif; ?>
-            </div>
-            <?php
-            $chatbot_chatgpt_enable_custom_buttons = esc_attr(get_option('chatbot_chatgpt_enable_custom_buttons', 'Off'));
-            if ($chatbot_chatgpt_enable_custom_buttons == 'Embedded' || $chatbot_chatgpt_enable_custom_buttons == 'Both') {
-                chatbot_chatgpt_custom_buttons_display();
-            }
-            // Attribution - Ver 2.0.5
-            chatbot_chatgpt_attribution();
-            ?>
+            <button id="chatbot-chatgpt-download-transcript-btn" title="Download Transcript">
+                <img src="<?php echo plugins_url('../assets/icons/download_FILL0_wght400_GRAD0_opsz24.png', __FILE__); ?>" alt="Download Transcript">
+            </button>
         </div>
         <button id="chatgpt-open-btn" style="display: none;">
+        <!-- <i class="dashicons dashicons-format-chat"></i> -->
         <i class="chatbot-open-icon"></i>
         </button>
         <?php
@@ -1151,31 +553,29 @@ function chatbot_chatgpt_shortcode( $atts = [], $content = null, $tag = '' ) {
     } elseif ($chatbot_chatgpt_display_style == 'floating') {
         // Code for bot style ('floating' is the default style)
         // Store the style and the assistant value - Ver 1.7.2
-        set_chatbot_chatgpt_transients( 'display_style' , $chatbot_chatgpt_display_style, $user_id, $page_id, $session_id, null );
-        set_chatbot_chatgpt_transients( 'assistant_alias' , $chatbot_chatgpt_assistant_alias, $user_id, $page_id, $session_id, null );
-        chatbot_chatgpt_store_shortcode_model( $model, $chatbot_chatgpt_model_is_explicit, $user_id, $page_id, $session_id );
-        set_chatbot_chatgpt_transients( 'voice' , $voice, $user_id, $page_id, $session_id, null);
-        set_chatbot_chatgpt_transients( 'assistant_name' , $bot_name, $user_id, $page_id, $session_id, null);
-        // OUTSIDE THE IF STATEMENT - Ver 2.0.5 - 2024 07 05
-        // ob_start();
+        set_chatbot_chatgpt_transients( 'display_style' , $chatbot_chatgpt_display_style, $user_id, $page_id, null, null );
+        set_chatbot_chatgpt_transients( 'assistant_alias' , $chatbot_chatgpt_assistant_alias, $user_id, $page_id, null, null );
+        set_chatbot_chatgpt_transients( 'model' , $model, $user_id, $page_id, null, null);
+        set_chatbot_chatgpt_transients( 'voice' , $voice, $user_id, $page_id, null, null);
+        set_chatbot_chatgpt_transients( 'assistant_name' , $bot_name, $user_id, $page_id, null, null);
+        ob_start();
         ?>
-        <div id="chatbot-chatgpt" class="chatbot-chatgpt-root"<?php
-        if ( function_exists( 'chatbot_chatgpt_conversation_v2_print_widget_attributes' ) ) {
-            chatbot_chatgpt_conversation_v2_print_widget_attributes( $user_id, $session_id, $page_id, $assistant_id, $assistant_row_id );
-        }
-        ?>>
-            <div id="chatbot-chatgpt-header" data-cache-buster="<?php echo esc_attr( (string) time() ); ?>">
-                <div id="chatbot-chatgpt-title" class="title"><?php echo esc_html( wp_strip_all_tags( $bot_name ) ); ?></div>
+        <div id="chatbot-chatgpt">
+            <div id="chatbot-chatgpt-header">
+                <div id="chatgptTitle" class="title"><?php echo $bot_name; ?></div>
             </div>
-            <div id="chatbot-chatgpt-conversation" class="chatbot-chatgpt-conversation"></div>
-            <div id="chatbot-chatgpt-input">
-                <div id="chatbot-chatgpt-input-area">
+            <div id="chatbot-chatgpt-conversation"></div>
+            <div id="chatbot-chatgpt-input" style="display: flex; justify-content: center; align-items: start; gap: 5px; width: 95%;">
+                <div style="flex-grow: 1; max-width: 95%;">
                     <label for="chatbot-chatgpt-message"></label>
+                    <!-- <textarea id="chatbot-chatgpt-message" rows="2" placeholder="<?php echo esc_attr($chatbot_chatgpt_bot_prompt); ?>" style="width: 95%;"></textarea> -->
                     <?php
                         // Kick off Flow - Ver 1.9.5
-                        if ($kflow_enabled == true and !empty($sequence_id)) {
+                        if ($use_flow == 'Yes' and !empty($sequence_id)) {
+                            // back_trace( 'NOTICE', 'Kick off Flow');
+                            // back_trace( 'NOTICE', 'chatbot_chatgpt_hot_bot_prompt: ' . $chatbot_chatgpt_hot_bot_prompt);
                             // Store the prompt in a hidden input instead of directly in the textarea
-                            echo "<input type='hidden' id='chatbot-chatgpt-message' value='" . esc_attr($chatbot_chatgpt_hot_bot_prompt) . "'>";
+                            echo "<input type='hidden' id='chatbot-chatgpt-message' value='" . htmlspecialchars($chatbot_chatgpt_hot_bot_prompt, ENT_QUOTES) . "'>";
                             // echo "<textarea id='chatbot-chatgpt-message' rows='2' placeholder='$chatbot_chatgpt_bot_prompt' style='width: 95%;'></textarea>";
                             echo "<script>
                             document.addEventListener('DOMContentLoaded', function() {
@@ -1185,54 +585,53 @@ function chatbot_chatgpt_shortcode( $atts = [], $content = null, $tag = '' ) {
                                     submitButton.addEventListener('click', function() {
                                         // Use the value from the hidden input when submitting
                                         var promptToSubmit = hiddenInput.value;
-    
+                                        // Now, add your logic here to handle promptToSubmit
+                                        // For example, you might want to call an AJAX function and pass promptToSubmit as data
                                     });
+                        
                                     // Optionally trigger the click if you need to automatically submit on page load
                                     setTimeout(function() {
-                                        submitButton.click(); // Use plain JS click
+                                        submitButton.click();
                                     }, 500); // Delay of 1 second
                                 }
                             });
                             </script>";
                         }
                         // Preload with a prompt if it is set - Ver 1.9.5
-                        if ($kflow_enabled != true and !empty($chatbot_chatgpt_hot_bot_prompt)) {
+                        if ($use_flow != 'Yes' and !empty($chatbot_chatgpt_hot_bot_prompt)) {
                             $rows = esc_attr(get_option('chatbot_chatgpt_input_rows', '2'));
-                            $chatbot_chatgpt_bot_prompt = sanitize_text_field($chatbot_chatgpt_bot_prompt);
-                            $chatbot_chatgpt_hot_bot_prompt = sanitize_text_field($chatbot_chatgpt_hot_bot_prompt);
-                            echo "<center><textarea id='chatbot-chatgpt-message' rows='". esc_attr($rows) . "' placeholder='" . esc_attr($chatbot_chatgpt_bot_prompt) . "' style='width: 95%;'>" . esc_textarea($chatbot_chatgpt_hot_bot_prompt) . "</textarea>";
+                            $chatbot_chatgpt_bot_prompt = esc_attr(sanitize_text_field($chatbot_chatgpt_bot_prompt));
+                            $chatbot_chatgpt_hot_bot_prompt = esc_attr(sanitize_text_field($chatbot_chatgpt_hot_bot_prompt));
+                            echo "<center><textarea id='chatbot-chatgpt-message' rows='$rows' placeholder='$chatbot_chatgpt_bot_prompt' style='width: 95%;'>$chatbot_chatgpt_hot_bot_prompt</textarea></center>";
                             echo "<script>
                             document.addEventListener('DOMContentLoaded', function() {
                                 var textarea = document.getElementById('chatbot-chatgpt-message');
                                 textarea.value += '\\n';
                                 textarea.focus();
+
                                 setTimeout(function() {
                                     var submitButton = document.getElementById('chatbot-chatgpt-submit');
                                     if (submitButton) {
-                                        submitButton.click(); // Use plain JS click
+                                        submitButton.click();
                                     }
                                 }, 500); // Delay of 1 second
                             });
                             </script>";
                         } else {
                             $rows = esc_attr(get_option('chatbot_chatgpt_input_rows', '2'));
-                            // Assistant's Table Override - Ver 2.0.4
-                            if ( !empty($assistant_details['placeholder_prompt']) ) {
-                                $chatbot_chatgpt_bot_prompt = $assistant_details['placeholder_prompt'];
-                            }
-                            echo "<center><textarea id='chatbot-chatgpt-message' rows='" . esc_attr($rows) . "' placeholder='" . esc_attr($chatbot_chatgpt_bot_prompt) . "' style='width: 95%;'></textarea></center>";
+                            echo "<center><textarea id='chatbot-chatgpt-message' rows='$rows' placeholder='$chatbot_chatgpt_bot_prompt' style='width: 95%;'></textarea></center>";
                         }
                     ?>
                 </div>
             </div>
-            <div id="chatbot-chatgpt-buttons-container">
+            <div id="chatbot-chatgpt-buttons-container" style="justify-content: center; flex-grow: 0; display: flex; flex-direction: row; align-items: center; gap: 5px;">
                 <button id="chatbot-chatgpt-submit" title="Send Message">
-                <img decoding="async" src="<?php echo esc_url( chatbot_chatgpt_appearance_icon_path('send_icon') ); ?>" alt="Send">
+                    <img src="<?php echo plugins_url('../assets/icons/send_FILL0_wght400_GRAD0_opsz24.png', __FILE__); ?>" alt="Send">
                 </button>
                 <?php if ($chatbot_chatgpt_allow_file_uploads == 'Yes'): ?>
                     <input type="file" id="chatbot-chatgpt-upload-file-input" name="file[]" style="display: none;" multiple="multiple" />
                     <button id="chatbot-chatgpt-upload-file" title="Upload Files">
-                        <img decoding="async" src="<?php echo esc_url( chatbot_chatgpt_appearance_icon_path('attach_icon') ); ?>" alt="Upload File">
+                        <img src="<?php echo plugins_url('../assets/icons/attach_file_FILL0_wght400_GRAD0_opsz24.png', __FILE__); ?>" alt="Upload File">
                     </button>
                     <script type="text/javascript">
                         document.getElementById('chatbot-chatgpt-upload-file').addEventListener('click', function() {
@@ -1243,7 +642,7 @@ function chatbot_chatgpt_shortcode( $atts = [], $content = null, $tag = '' ) {
                 <?php if ($chatbot_chatgpt_allow_mp3_uploads == 'Yes'): ?>
                     <input type="file" id="chatbot-chatgpt-upload-mp3-input" name="file[]" style="display: none;" />
                     <button id="chatbot-chatgpt-upload-mp3" title="Upload MP3">
-                        <img decoding="async" src="<?php echo esc_url( chatbot_chatgpt_appearance_icon_path('attach_icon') ); ?>" alt="Upload MP3">
+                        <img src="<?php echo plugins_url('../assets/icons/attach_file_FILL0_wght400_GRAD0_opsz24.png', __FILE__); ?>" alt="Upload MP3">
                     </button>
                     <script type="text/javascript">
                         document.getElementById('chatbot-chatgpt-upload-mp3').addEventListener('click', function() {
@@ -1252,173 +651,96 @@ function chatbot_chatgpt_shortcode( $atts = [], $content = null, $tag = '' ) {
                     </script>
                 <?php endif; ?>
                 <button id="chatbot-chatgpt-erase-btn" title="Clear Conversation">
-                    <img decoding="async" src="<?php echo esc_url( chatbot_chatgpt_appearance_icon_path('erase_icon') ); ?>" alt="Erase Conversation">
+                    <img src="<?php echo plugins_url('../assets/icons/delete_FILL0_wght400_GRAD0_opsz24.png', __FILE__); ?>" alt="Erase Conversation">
                 </button>
-                <?php if ($chatbot_chatgpt_read_aloud_option == 'yes' && $voice != 'none'): ?>
+                <?php if ($chatbot_chatgpt_read_aloud_option == 'yes'): ?>
                     <button id="chatbot-chatgpt-text-to-speech-btn" title="Read Aloud">
-                        <img decoding="async" src="<?php echo esc_url( chatbot_chatgpt_appearance_icon_path('read_aloud_icon') ); ?>" alt="Read Out Loud">
+                        <img src="<?php echo plugins_url('../assets/icons/text_to_speech_FILL0_wght400_GRAD0_opsz24.png', __FILE__); ?>" alt="Read Out Loud">
                     </button>
                 <?php endif; ?>
-                <?php if ($chatbot_chatgpt_speech_recognition == 'Yes'): ?>
-                    <button id="chatbot-chatgpt-speech-recognition-btn" title="Use your microphone">
-                        <img decoding="async" src="<?php echo esc_url( chatbot_chatgpt_appearance_icon_path('mic_enabled_icon') ); ?>" alt="Speech Recognition">
-                    </button>
-                <?php endif; ?>
-                <?php if ($chatbot_chatgpt_allow_download_transcript == 'Yes'): ?>
-                    <button id="chatbot-chatgpt-download-transcript-btn" class="chatbot-chatgpt-download-transcript-btn" title="Download Transcript">
-                        <img decoding="async" src="<?php echo esc_url( chatbot_chatgpt_appearance_icon_path('download_icon') ); ?>" alt="Download Transcript">
-                    </button>
-                <?php endif; ?>
+                <button id="chatbot-chatgpt-download-transcript-btn" title="Download Transcript">
+                    <img src="<?php echo plugins_url('../assets/icons/download_FILL0_wght400_GRAD0_opsz24.png', __FILE__); ?>" alt="Download Transcript">
+                </button>
             </div>
+            <!-- Custom buttons - Ver 1.6.5 -->
             <?php
             $chatbot_chatgpt_enable_custom_buttons = esc_attr(get_option('chatbot_chatgpt_enable_custom_buttons', 'Off'));
-            if ($chatbot_chatgpt_enable_custom_buttons == 'On' || $chatbot_chatgpt_enable_custom_buttons == 'Floating' || $chatbot_chatgpt_enable_custom_buttons == 'Both') {
-                chatbot_chatgpt_custom_buttons_display();
+            // DIAG - Diagnostics - Ver 1.6.5
+            // back_trace( 'NOTICE', '$chatbot_chatgpt_enable_custom_buttons: ' . $chatbot_chatgpt_enable_custom_buttons);
+            if ($chatbot_chatgpt_enable_custom_buttons == 'On') {
+                ?>
+                <div id="chatbot-chatgpt-custom-buttons" style="justify-content: center; flex-grow: 0; display: flex; flex-direction: row; align-items: center; gap: 5px; padding: 5px;">
+                    <?php
+                    $chatbot_chatgpt_custom_button_name_1 = '';
+                    $chatbot_chatgpt_custom_button_url_1 = '';
+                    $chatbot_chatgpt_custom_button_name_2 = '';
+                    $chatbot_chatgpt_custom_button_url_2 = '';
+                    $chatbot_chatgpt_custom_button_name_1 = get_option('chatbot_chatgpt_custom_button_name_1');
+                    $chatbot_chatgpt_custom_button_url_1 = get_option('chatbot_chatgpt_custom_button_url_1');
+                    $chatbot_chatgpt_custom_button_name_2 = get_option('chatbot_chatgpt_custom_button_name_2');
+                    $chatbot_chatgpt_custom_button_url_2 = get_option('chatbot_chatgpt_custom_button_url_2');
+                    // DIAG - Diagnostics - Ver 1.6.5
+                    // back_trace( 'NOTICE', 'chatbot_chatgpt_custom_button_name_1: ' . $chatbot_chatgpt_custom_button_name_1);
+                    // back_trace( 'NOTICE', 'chatbot_chatgpt_custom_button_url_1: ' . $chatbot_chatgpt_custom_button_url_1);
+                    // back_trace( 'NOTICE', 'chatbot_chatgpt_custom_button_name_2: ' . $chatbot_chatgpt_custom_button_name_2);
+                    // back_trace( 'NOTICE', 'chatbot_chatgpt_custom_button_url_2: ' . $chatbot_chatgpt_custom_button_url_2);
+                    if (!empty($chatbot_chatgpt_custom_button_name_1) && !empty($chatbot_chatgpt_custom_button_url_1)) {
+                        ?>
+                        <button class="chatbot-chatgpt-custom-button-class">
+                        <a href="<?php echo esc_url($chatbot_chatgpt_custom_button_url_1); ?>" target="_blank"><?php echo esc_html($chatbot_chatgpt_custom_button_name_1); ?></a>
+                        </button>
+                        <?php
+                    }
+                    if (!empty($chatbot_chatgpt_custom_button_name_2) && !empty($chatbot_chatgpt_custom_button_url_2)) {
+                        ?>
+                        <button class="chatbot-chatgpt-custom-button-class">
+                        <a href="<?php echo esc_url($chatbot_chatgpt_custom_button_url_2); ?>" target="_blank"><?php echo esc_html($chatbot_chatgpt_custom_button_name_2); ?></a>
+                        </button>
+                        <?php
+                    }
+                    ?>
+                </div>
+                <?php
             }
-            // Attribution - Ver 2.0.5
-            chatbot_chatgpt_attribution();
+            $chatbot_chatgpt_suppress_attribution = 'Off'; // 'On' or 'Off'
+            $chatbot_chatgpt_suppress_attribution = esc_attr(get_option('chatbot_chatgpt_suppress_attribution', 'Off'));
+            // DIAG - Diagnostics - Ver 1.6.5
+            // back_trace( 'NOTICE', 'chatbot_chatgpt_suppress_attribution: ' . $chatbot_chatgpt_suppress_attribution);
+            if ($chatbot_chatgpt_suppress_attribution == 'Off') {
+                ?>
+                <div style="text-align: center;">
+                    <!-- <a href="https://kognetiks.com/wordpress-plugins/kognetiks-chatbot/?utm_source=chatbot&utm_medium=website&utm_campaign=powered_by&utm_id=plugin" target="_blank" rel="noopener noreferrer" style="text-decoration:none; font-size: 10px;"><?php echo esc_html('Chatbot & Knowledge Navigator by Kognetiks'); ?></a> -->
+                    <a href="https://kognetiks.com/wordpress-plugins/kognetiks-chatbot/?utm_source=chatbot&utm_medium=website&utm_campaign=powered_by&utm_id=plugin" target="_blank" rel="noopener noreferrer" style="text-decoration:none; font-size: 10px;"><?php echo esc_html('Chatbot WordPress plugin by Kognetiks'); ?></a>
+                </div>
+                <?php
+            }
             ?>
         </div>
-        <div>
-            <button id="chatgpt-open-btn" style="display: none;" aria-hidden="true">
-                <i class="chatbot-open-icon"></i>
-            </button>
-        </div>
+        <button id="chatgpt-open-btn" style="display: none;">
+        <!-- <i class="dashicons dashicons-format-chat"></i> -->
+        <i class="chatbot-open-icon"></i>
+        </button>
         <?php
         return ob_get_clean();
     }
 
 }
-
-// Dynamic Shortcode - Ver 2.0.6 - - Ver 2.3.0 Update 2025 04 23
-function register_chatbot_shortcodes($number_of_shortcodes = null) {
-
-    // Make sure the number of shortcodes is set
-    global $wpdb;
-
-    $table_name = $wpdb->prefix . 'chatbot_chatgpt_assistants';
-
-    // Check if the table exists
-    $table_exists = $wpdb->get_var("SHOW TABLES LIKE '$table_name'") == $table_name;
-
-    $assistant_ids = array();
-    if ($table_exists) {
-        // Register one shortcode per saved row. Do not walk every integer up to MAX(id).
-        // A single high id would otherwise register millions of shortcodes and exhaust memory.
-        $assistant_ids = $wpdb->get_col("SELECT id FROM $table_name");
-        if (!is_array($assistant_ids)) {
-            $assistant_ids = array();
-        }
-    }
-
-    $number_of_shortcodes = 0;
-    foreach ($assistant_ids as $assistant_row_id) {
-        $assistant_row_id = absint($assistant_row_id);
-        if ($assistant_row_id > $number_of_shortcodes) {
-            $number_of_shortcodes = $assistant_row_id;
-        }
-    }
-
-    // Update the option with the highest saved row id.
-    update_option('chatbot_chatgpt_number_of_shortcodes', $number_of_shortcodes);
-
-    // Base shortcode names - only register if not already registered
-    $base_shortcodes = [
-        'chatbot',
-        'chatbot_chatgpt',
-        'kognetiks_chatbot'
-    ];
-
-    // Register base shortcodes only if not already registered
-    foreach ($base_shortcodes as $shortcode) {
-        if (!shortcode_exists($shortcode)) {
-            add_shortcode($shortcode, 'chatbot_chatgpt_shortcode');
-        }
-    }
-
-    $numbered_prefixes = array( 'chatbot-', 'assistant-', 'agent-' );
-    foreach ($assistant_ids as $assistant_row_id) {
-        $assistant_row_id = absint($assistant_row_id);
-        if ($assistant_row_id < 1) {
-            continue;
-        }
-        foreach ($numbered_prefixes as $prefix) {
-            $shortcode = $prefix . $assistant_row_id;
-            if (!shortcode_exists($shortcode)) {
-                add_shortcode($shortcode, 'chatbot_chatgpt_shortcode');
-            }
-        }
-    }
-    
-}
-// Try to register the shortcodes on init - Ver 2.0.6 - 2024 07 11
-add_action('init', 'register_chatbot_shortcodes');
-
-// Custom Buttons - Ver 2.0.5
-function chatbot_chatgpt_custom_buttons_display() {
-    ?>
-    <div id="chatbot-chatgpt-custom-buttons">
-        <?php
-        $button_names = [];
-        $button_urls = [];
-        $button_count = 4; // Maximum number of buttons
-
-        // Initialize and set button names and URLs
-        for ($i = 1; $i <= $button_count; $i++) {
-            $button_names[$i] = esc_attr(get_option("chatbot_chatgpt_custom_button_name_$i"));
-            $button_urls[$i] = esc_attr(get_option("chatbot_chatgpt_custom_button_url_$i"));
-        }
-
-        // Generate buttons
-        for ($i = 1; $i <= $button_count; $i++) {
-            if (!empty($button_names[$i]) && !empty($button_urls[$i])) {
-                ?>
-                <button class="chatbot-chatgpt-custom-button-class">
-                    <a href="<?php echo esc_url($button_urls[$i]); ?>" target="_blank"><?php echo esc_html($button_names[$i]); ?></a>
-                </button>
-                <?php
-            }
-        }
-        ?>
-    </div>
-    <?php
-}
-
-// Attribution - Ver 2.0.5
-function chatbot_chatgpt_attribution() {
-
-    $chatbot_chatgpt_suppress_attribution = get_option('chatbot_chatgpt_suppress_attribution', 'On');
-    $chatbot_chatgpt_custom_attribution = get_option('chatbot_chatgpt_custom_attribution', 'Your custom attribution message goes here.');
-    
-    if ($chatbot_chatgpt_suppress_attribution == 'Off') {
-        if ($chatbot_chatgpt_custom_attribution == 'Your custom attribution message goes here.' || empty($chatbot_chatgpt_custom_attribution)) { 
-            ?>
-            <div class="chatbot-attribution">
-                <a href="https://kognetiks.com/wordpress-plugins/kognetiks-chatbot/?utm_source=chatbot&utm_medium=website&utm_campaign=powered_by&utm_id=plugin" target="_blank" rel="noopener noreferrer" class="chatbot-attribution-link"><?php echo esc_html('Chatbot plugin by Kognetiks'); ?></a>
-            </div>
-            <?php
-        } else {
-            ?>
-            <div class="chatbot-attribution">
-                <p class="chatbot-attribution-text"><?php echo esc_html( $chatbot_chatgpt_custom_attribution ); ?></p>
-            </div>
-            <?php
-        }
-    }
-
-}
+add_shortcode('chatbot', 'chatbot_chatgpt_shortcode');
+add_shortcode('chatbot_chatgpt', 'chatbot_chatgpt_shortcode');
+add_shortcode('kognetiks_chatbot', 'chatbot_chatgpt_shortcode');
 
 
 // Fix Updating failed. The response is not a valid JSON response. - Version 1.7.3
 // Function to output the script
 function chatbot_chatgpt_shortcode_enqueue_script() {
 
+    // Added these lines to get the global variables - Ver 1.9.3 - 2024 03 16
     global $session_id;
     global $user_id;
     global $page_id;
     global $thread_id;
     global $assistant_id;
-    global $kchat_settings;
+    global $script_data_array;
     global $additional_instructions;
     global $model;
     global $voice;
@@ -1430,49 +752,31 @@ function chatbot_chatgpt_shortcode_enqueue_script() {
     global $chatbot_chatgpt_display_style;
     global $chatbot_chatgpt_assistant_alias;
 
-    global $kchat_settings;
-
     // Check if the variables are set and not empty
     $style = $chatbot_chatgpt_display_style ?? '';
     $assistant = $chatbot_chatgpt_assistant_alias ?? '';
 
-    // Preload avatar - Ver 2.0.3
-    $avatar_icon_setting = esc_attr(get_option('chatbot_chatgpt_avatar_icon_setting', ''));
-    $kchat_settings['chatbot_chatgpt_avatar_icon_setting'] = $avatar_icon_setting;
-    $custom_avatar_icon_setting = esc_attr(get_option('chatbot_chatgpt_custom_avatar_icon_setting', ''));
-    $kchat_settings['chatbot_chatgpt_custom_avatar_icon_setting'] = $custom_avatar_icon_setting;
-
-    $kchat_settings_script_json = chatbot_chatgpt_encode_kchat_settings_for_script( $kchat_settings );
+    // DIAG - Diagnostics - Ver 1.9.3
+    // back_trace( 'NOTICE', 'chatbot_chatgpt_shortcode_enqueue_script - at the beginning of the function');
+    // back_trace( 'NOTICE', 'get_the_id(): ' . get_the_id() );
+    // back_trace( 'NOTICE', '$user_id: ' . $user_id);
+    // back_trace( 'NOTICE', '$page_id: ' . $page_id);
+    // back_trace( 'NOTICE', '$session_id: ' . $session_id);
+    // back_trace( 'NOTICE', '$thread_id: ' . $thread_id);
+    // back_trace( 'NOTICE', '$assistant_id: ' . $assistant_id);
+    // back_trace( 'NOTICE', '$model: ' . $model);
+    // back_trace( 'NOTICE', '$script_data_array: ' . print_r($script_data_array, true));
 
     ?>
-        <script type="text/javascript">
-            document.addEventListener("DOMContentLoaded", function() {
-                let kchat_settings = <?php echo $kchat_settings_script_json; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- HTML-safe JSON from chatbot_chatgpt_encode_kchat_settings_for_script(). ?>;
-                if (kchat_settings && typeof kchat_settings === "object") {
-                    // Resolve LocalStorage - Ver 2.1.1.1.R1
-                    const includeKeys = [
-                        'chatbot_chatgpt_last_reset',
-                        'chatbot_chatgpt_message_count',
-                        'chatbot_chatgpt_message_limit_setting',
-                        'chatbot_chatgpt_message_limit_period_setting',
-                        'chatbot_chatgpt_start_status',
-                        'chatbot_chatgpt_start_status_new_visitor',
-                        'chatbot_chatgpt_opened',
-                        'chatbot_chatgpt_last_reset'
-                    ];
-                    // Iterate over kchat_settings and add to localStorage if key is included
-                    Object.keys(kchat_settings).forEach(function(key) {
-                        if (includeKeys.includes(key)) {
-                            localStorage.setItem(key, kchat_settings[key]);
-                            // DiAG - Diagnostics - Ver 2.4.5
-                            // console.log("Chatbot: NOTICE: chatbot-shortcode.php - Key: " + key + " Value: " + kchat_settings[key]);
-                        }
-                    });
-                    // Dispatch custom event after setting localStorage keys
-                    document.dispatchEvent(new Event('kchat_settingsSet'));
-                }
-            });
-        </script>
+    <script>
+        // Check if the variables are not empty before setting them in localStorage
+        if ('<?php echo $style; ?>' !== '') {
+            localStorage.setItem('chatbot_chatgpt_display_style', '<?php echo $style; ?>');
+        }
+        if ('<?php echo $assistant; ?>' !== '') {
+            localStorage.setItem('chatbot_chatgpt_assistant_alias', '<?php echo $assistant; ?>');
+        }
+    </script>
     <?php
 
 }

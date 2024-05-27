@@ -1,8 +1,8 @@
 # Using the Interactions Data
 
-The Interactions Data settings allow you to view, manage, and export the data related to user interactions with your **Kognetiks Chatbot**. This data includes the number of interactions per day, which can help you understand user engagement and activity patterns. Follow these steps to understand and use these settings:
+The Interactions Data settings allow you to view, manage, and export the data related to user interactions with your **Kognetiks Chatbot for WordPress**. This data includes the number of interactions per day, which can help you understand user engagement and activity patterns. Follow these steps to understand and use these settings:
 
-<img src="interaction-data.png" alt="Interaction Data" style="width:auto;height:auto;">
+![Interaction Data](interaction-data.png)
 
 
 1. **Interactions Data Overview**:
@@ -34,11 +34,10 @@ The Interactions Data settings allow you to view, manage, and export the data re
 
 - The Reporting Period is set in the [Reporting Settings](reporting-settings.md) to display a summary of the data by `Daily`, `Monthly`, or `Yearly` totals.
 
-- **NOTE:** The Interaction data is accumulated by each day and when exported retains this granularity. 
+- **NOTE:** The Interaction data is accumulated by each day and when exported retains this ganularity. 
 
 By using these settings, you can effectively manage and analyze the interactions data from your Kognetiks Chatbot, helping you gain insights into user engagement and improve the chatbot's performance.
 
 ---
 
-- **[Back to Reporting Overview](reporting.md)**
 - **[Back to the Overview](/overview.md)**

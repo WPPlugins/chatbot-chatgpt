@@ -1,6 +1,6 @@
 <?php
 /**
- * Kognetiks Chatbot - Settings - Support Pages - Overhauled in Ver 2.0.2.1
+ * Kognetiks Chatbot for WordPress - Settings - Support Pages - Overhauled in Ver 2.0.2.1
  *
  * This file contains the code for the Chatbot settings page.
  * It handles the support settings and other parameters.
@@ -11,38 +11,13 @@
 
 // If this file is called directly, abort.
 if ( ! defined( 'WPINC' ) ) {
-    die();
+    die;
 }
-
-// Register Support settings - Ver 2.0.7
-function chatbot_chatgpt_support_settings_init() {
-
-    // Support settings tab - Ver 1.3.0
-    register_setting(
-        'chatbot_chatgpt_support',
-        'chatgpt_support_key',
-        array(
-            'type'              => 'string',
-            'sanitize_callback' => 'sanitize_text_field',
-        )
-    );
-
-    add_settings_section(
-        'chatbot_chatgpt_support_section',
-        'Support',
-        'chatbot_chatgpt_support_section_callback',
-        'chatbot_chatgpt_support'
-    );
-
-}
-add_action('admin_init', 'chatbot_chatgpt_support_settings_init');
 
 // Get the list of documentation contents
 function listDocumentationContents() {
 
-    global $chatbot_chatgpt_plugin_dir_path;
-
-    $documentationPath = $chatbot_chatgpt_plugin_dir_path . '/documentation';
+    $documentationPath = CHATBOT_CHATGPT_PLUGIN_DIR_PATH . '/documentation';
     
     if (!file_exists($documentationPath)) {
         return "The specified documentation directory does not exist.";
@@ -54,7 +29,6 @@ function listDocumentationContents() {
 
 // Traverse the directory structure to get the list of directories and files
 function traverseDirectory($path) {
-
     $contents = scandir($path);
     $result = [
         'directories' => [],
@@ -70,7 +44,7 @@ function traverseDirectory($path) {
 
         if (is_dir($fullPath)) {
             $result['directories'][$item] = traverseDirectory($fullPath);
-        } elseif (is_file($fullPath) && pathinfo($item, PATHINFO_EXTENSION) === 'md') {
+        } elseif (is_file($fullPath)) {
             $result['files'][] = $item;
         }
     }
@@ -81,12 +55,6 @@ function traverseDirectory($path) {
 
 // Validate the requested directory and file
 function validateDocumentation($dir, $file) {
-
-    $allowed_file_extension = 'md'; // Set the allowed file extension to 'md'
-
-    if (!preg_match('/^[a-zA-Z0-9_\-\/]+$/', $dir) || pathinfo($file, PATHINFO_EXTENSION) !== $allowed_file_extension) {
-        return false;
-    }
 
     $data = []; // Initialize $data as an empty array
     $sub_directory = ""; // Initialize $sub_directory as an empty string
@@ -113,9 +81,18 @@ function validateDocumentation($dir, $file) {
         }
     }
 
+    // Diagnostics
+    // back_trace('NOTICE', '$valid_directories: ' . print_r($valid_directories, true));
+    // back_trace('NOTICE', '$valid_files: ' . print_r($valid_files, true));
+
     if (!empty($valid_directories) && !empty($valid_files) && !empty($dir) && !empty($file)) {
         // If the $dir and $file are found in the list of $valid_directories and $valid_files, return true
         if (in_array($dir, $valid_directories) && in_array($file, $valid_files[$dir])) {
+
+            // DIAG - Diagnostics - Ver 2.0.2.1
+            // back_trace ( 'NOTICE', 'validateDocumentation: $dir: '. $dir );
+            // back_trace ( 'NOTICE', 'validateDocumentation: $file: '. $file );
+
             // Return true if the directory and file are valid
             return true;
 
@@ -130,35 +107,34 @@ function validateDocumentation($dir, $file) {
 // Support settings section callback - Ver 1.3.0
 function chatbot_chatgpt_support_section_callback() {
 
-    global $chatbot_chatgpt_plugin_dir_path;
-
     // Get the 'documentation' parameter from the URL
     $docLocation = '';
-
+    $docLocation = '';
     if (isset($_GET['dir'])) {
-        $dir = sanitize_file_name(basename(sanitize_text_field($_GET['dir'])));
+        $dir = sanitize_text_field($_GET['dir']);
     } else {
         $dir = '';
     }
-
     if (isset($_GET['file'])) {
-        $file = sanitize_file_name(basename(sanitize_text_field($_GET['file'])));
+        $file = sanitize_text_field($_GET['file']);
     } else {
         $file = '';
     }
-
     if (!empty($dir) && !empty($file)) {
         $docLocation = $dir . '/' . $file;
     } else if (empty($dir) && empty($file)) {
         $docLocation = 'overview.md';
     }
 
-    // Validate the that the requested documentation directory and file exist
+    // Validate the that the requestioned documentation directory and file exist
     if (validateDocumentation($dir, $file)) {
-        $docLocation = $chatbot_chatgpt_plugin_dir_path . 'documentation/' . $docLocation;
+        $docLocation = CHATBOT_CHATGPT_PLUGIN_DIR_PATH . 'documentation/' . $docLocation;
     } else {
-        $docLocation = $chatbot_chatgpt_plugin_dir_path . 'documentation/' . 'overview.md';
+        $docLocation = CHATBOT_CHATGPT_PLUGIN_DIR_PATH . 'documentation/' . 'overview.md';
     }
+
+    // DIAG - Diagnostics - Ver 2.0.2.1
+    // back_trace ( 'NOTICE', '$docLocation: '. $docLocation );
   
     $parsedown = new Parsedown();
     $markdownContent = file_get_contents($docLocation);
@@ -167,7 +143,7 @@ function chatbot_chatgpt_support_section_callback() {
     $dir = isset($_GET['dir']) ? sanitize_text_field($_GET['dir']) : '';
     $file = isset($_GET['file']) ? sanitize_text_field($_GET['file']) : '';
     
-    $basePath = $chatbot_chatgpt_plugin_dir_path . 'documentation/';
+    $basePath = CHATBOT_CHATGPT_PLUGIN_DIR_PATH . 'documentation/';
     $basePath = "?page=chatbot-chatgpt";
     if ($dir !== '') {
         $basePath .= "&tab=support&dir=" . $dir;
@@ -179,28 +155,20 @@ function chatbot_chatgpt_support_section_callback() {
     }
     $adjustedHtmlContent = adjustPaths($htmlContent, $basePath);
 
-    // Add inline styling to <ul> and <li> tags
-    $adjustedHtmlContent = str_replace('<ul>', '<ul style="list-style-type: disc; margin-left: 20px;">', $adjustedHtmlContent);
-    $adjustedHtmlContent = str_replace('<li>', '<li style="margin-bottom: 10px;">', $adjustedHtmlContent);
-
-    echo wp_kses_post($adjustedHtmlContent);
+    echo $adjustedHtmlContent;
 
 }
 
 function file_exists_in_doc_location($docLocation) {
-
     return file_exists($docLocation);
-
 }
 
 function adjustPaths($html, $basePath) {
-
     // Adjust image paths
     $html = preg_replace_callback(
         '/<img\s+src="([^"]+)"/i',
         function ($matches) use ($basePath) {
-            $adjustedImagePath = adjustImagePath($matches[1], $basePath);
-            return '<img src="' . esc_url($adjustedImagePath) . '" style="max-width: 80%; width: auto; height: auto; border: 1px solid black; box-shadow: 5px 5px 7px rgba(0, 0, 0, 0.3);"';
+            return '<img src="' . adjustImagePath($matches[1], $basePath) . '" style="max-width: 80%; width: auto; height: auto; border: 1px solid black; box-shadow: 5px 5px 7px rgba(0, 0, 0, 0.3);"';
         },
         $html
     );
@@ -209,23 +177,18 @@ function adjustPaths($html, $basePath) {
     $html = preg_replace_callback(
         '/<a\s+href="([^"]+)"/i',
         function ($matches) use ($basePath) {
-            $adjustedHref = adjustPath($matches[1], $basePath);
-            return '<a href="' . esc_url($adjustedHref) . '"';
+            return '<a href="' . adjustPath($matches[1], $basePath) . '"';
         },
         $html
     );
 
     return $html;
-    
 }
 
 function adjustPath($url, $basePath) {
-
     if (strpos($url, 'http') !== 0 && strpos($url, '#') !== 0) {
-
         // Split the URL by '/' to get the dir and file
         $parts = explode('/', $url);
-
         if (count($parts) >= 2) {
             $dir = $parts[0];
             $file = $parts[1];
@@ -236,34 +199,24 @@ function adjustPath($url, $basePath) {
             // If the URL is a relative path, append it to the base path of the current document
             $basePathParts = explode('&file=', $basePath);
             $url = rtrim($basePathParts[0], '/') . "&file=" . $url;
-
         }
-
     }
-
     return $url;
-
 }
 
 function adjustImagePath($url, $basePath) {
-
     if (strpos($url, 'http') !== 0) {
-
         // If the URL is a relative path, construct the direct path to the image
         $basePathParts = explode('&dir=', $basePath);
-
         if (count($basePathParts) > 1) {
             $dirParts = explode('&file=', $basePathParts[1]);
             $dir = rtrim($dirParts[0], '/');
-            // Check if the URL is a relative path and sanitize it
+            // FIXME - Check if the URL is a relative path - Ver 2.0.2.1
             $url = site_url() . '/wp-content/plugins/chatbot-chatgpt/documentation/' . $dir . '/' . $url;
         } else {
-            // Check if the URL is a relative path and sanitize it
+            // FIXME - Check if the URL is a relative path - Ver 2.0.2.1
             $url = site_url() . '/wp-content/plugins/chatbot-chatgpt/documentation/' . $url;
         }
-
     }
-
-    return esc_url($url);
-
+    return $url;
 }

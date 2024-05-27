@@ -1,6 +1,6 @@
 # Official Sites
 
-Please visit one of the official sites for more details on the **Kognetiks Chatbot** plugin.
+Please visit one of the official sites for more details on the **Kognetiks Chatbot for WordPress** plugin.
 
 - https://www.kognetiks.com
 
@@ -10,11 +10,11 @@ Please visit one of the official sites for more details on the **Kognetiks Chatb
 
 # Support
 
-Please use one of these resources to obtain support for the **Kognetiks Chatbot** plugin.
+Please use one of these resources to obtain support for the **Kognetisk Chatbot for WordPress** plugin.
 
 - [Support @ Discord](https://discord.gg/nXRzxUKvya)
 
-- [Support @ Kognetiks.com](https://kognetiks.com/plugin-support/)
+- [Support @ Kognetiks.com](https://kognetiks.com/wordpress-plugins/plugin-support/)
 
 - [Support @ WordPress.org](https://wordpress.org/support/plugin/chatbot-chatgpt/)
 

@@ -1,6 +1,6 @@
 <?php
 /**
- * Kognetiks Chatbot - Filter out HTML Tags from Content
+ * Kognetiks Chatbot for WordPress - Filter out HTML Tags from Content
  *
  * This file contains the code for uploading files as part
  * in support of Custom GPT Assistants via the Chatbot.
@@ -10,19 +10,17 @@
 
 // If this file is called directly, abort.
 if ( ! defined( 'WPINC' ) ) {
-    die();
+    die;
 }
 
-// Filter out HTML tags from content - Updated Ver 2.2.1
-function chatbot_chatgpt_filter_out_html_tags($content) {
+function chatbot_chatgpt_filter_out_html_tags ($content) {
 
-    if (empty($content)) {
+    if ( empty($content) ) {
         return [];
     }
 
-    // Initialize DOMDocument with proper encoding
-    $dom = new DOMDocument('1.0', 'UTF-8');
-    @$dom->loadHTML(mb_convert_encoding($content, 'HTML-ENTITIES', 'UTF-8'));
+    $dom = new DOMDocument();
+    @$dom->loadHTML($content);
 
     // Remove script and style elements
     foreach ($dom->getElementsByTagName('script') as $script) {
@@ -32,45 +30,46 @@ function chatbot_chatgpt_filter_out_html_tags($content) {
         $style->parentNode->removeChild($style);
     }
 
-    // Extract text content from specified tags, avoiding nested content duplication
+    // Updated sequence of processing to remove extraneous contents before TF-IDF - Ver 1.6.5
     $textContent = '';
+
+    // Added additional HTML tags for removal - Ver 1.7.2.1
     foreach (['p', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'li', 'a', 'div', 'span', 'ul', 'ol', 'table', 'tr', 'td', 'th', 'img', 'figcaption', 'figure', 'blockquote', 'pre', 'code', 'nav', 'header', 'footer', 'article', 'section', 'aside', 'main', 'body'] as $tagName) {
         $elements = $dom->getElementsByTagName($tagName);
         foreach ($elements as $element) {
-            if ($element->parentNode === null || $element->parentNode->nodeName !== $tagName) {
-                $textContent .= $element->textContent . ' ';
-            }
+            $textContent .= $element->textContent . ' ';
         }
     }
 
-    // Decode HTML entities
-    $textContent = html_entity_decode($textContent, ENT_QUOTES, 'UTF-8');
+    // Handle New Line and Carriage Return characters
+    // Belt
+    $textContent = preg_replace('/\r?\n/', ' ', $textContent);
+    // Suspenders
+    $textContent = preg_replace('/\r?\n/u', ' ', $textContent);
+    // And Braces
+    $textContent = str_replace("\\r\\n", ' ', $textContent);
 
-    // Normalize line breaks and whitespace
-    $textContent = preg_replace('/\r\n|\r|\n|\\r\\n/u', ' ', $textContent);
-
-    // Remove HTML comments
-    $textContent = preg_replace('/<!--[\s\S]*?-->/', ' ', $textContent);
+    // Remove Comments
+    $textContent = preg_replace('/<!--(.*?)-->/', ' ', $textContent);
 
     // Remove URLs
     $textContent = preg_replace('!https?://\S+!', ' ', $textContent);
 
-    // Ensure text content is in UTF-8
-    if (mb_detect_encoding($textContent, 'UTF-8', true) !== 'UTF-8') {
-        $textContent = mb_convert_encoding($textContent, 'UTF-8', 'auto');
-    }
+    // Replace new line characters with a space
+    $textContent = str_replace("\n", ' ', $textContent);
+        
+    // Ensure $textContent is in UTF-8
+    $textContentUtf8 = mb_convert_encoding($textContent, 'UTF-8', mb_detect_encoding($textContent));
 
     // Replace all non-word characters with a space, preserving Unicode characters
-    $contentWithoutTags = preg_replace('/[^\p{L}\p{N}_]+/u', ' ', $textContent);
+    $contentWithoutTags = preg_replace('/[^\p{L}\p{N}_]+/u', ' ', $textContentUtf8);
 
-    // Trim and collapse spaces
-    $contentWithoutTags = trim(preg_replace('/\s+/', ' ', $contentWithoutTags));
-
-    // Convert to lowercase
+    // Convert to lower case
     $textContentLower = mb_strtolower($contentWithoutTags, 'UTF-8');
 
-    // Split the text into words
+    // Split the text into words based on spaces
     $words = explode(' ', $textContentLower);
 
     return $words;
+
 }

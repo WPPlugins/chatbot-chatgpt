@@ -1,6 +1,6 @@
 <?php
 /**
- * Kognetiks Chatbot - Registration - Knowledge Navigator Settings - Ver 2.0.0
+ * Kognetiks Chatbot for WordPress - Registration - Knowledge Navigator Settings - Ver 2.0.0
  *
  * This file contains the code for the Chatbot settings page.
  * It handles the registration of settings and other parameters.
@@ -11,10 +11,10 @@
 
 // If this file is called directly, abort.
 if ( ! defined( 'WPINC' ) ) {
-    die();
+    die;
 }
 
-// Register Knowledge Navigator settings
+// Register settings
 function chatbot_chatgpt_kn_settings_init() {
 
     // Knowledge Navigator Tab
@@ -36,30 +36,9 @@ function chatbot_chatgpt_kn_settings_init() {
     );
 
     // Knowledge Navigator Settings and Schedule - Ver 2.0.0
-    register_setting(
-        'chatbot_chatgpt_knowledge_navigator',
-        'chatbot_chatgpt_kn_schedule',
-        array(
-            'type'              => 'string',
-            'sanitize_callback' => 'sanitize_text_field',
-        )
-    );
-    register_setting(
-        'chatbot_chatgpt_knowledge_navigator',
-        'chatbot_chatgpt_kn_maximum_top_words',
-        array(
-            'type'              => 'integer',
-            'sanitize_callback' => 'absint',
-        )
-    );
-    register_setting(
-        'chatbot_chatgpt_knowledge_navigator',
-        'chatbot_chatgpt_kn_tuning_percentage',
-        array(
-            'type'              => 'integer',
-            'sanitize_callback' => 'absint',
-        )
-    );
+    register_setting('chatbot_chatgpt_knowledge_navigator', 'chatbot_chatgpt_kn_schedule');
+    register_setting('chatbot_chatgpt_knowledge_navigator', 'chatbot_chatgpt_kn_maximum_top_words');
+    register_setting('chatbot_chatgpt_knowledge_navigator', 'chatbot_chatgpt_kn_tuning_percentage');
 
     add_settings_section(
         'chatbot_chatgpt_kn_scheduling_section',
@@ -93,7 +72,11 @@ function chatbot_chatgpt_kn_settings_init() {
     );
 
     // Knowledge Navigator Inclusion/Exclusion Settings - Ver 2.0.0
-    // Register settings for dynamic post types
+    register_setting('chatbot_chatgpt_knowledge_navigator', 'chatbot_chatgpt_kn_include_posts');
+    register_setting('chatbot_chatgpt_knowledge_navigator', 'chatbot_chatgpt_kn_include_pages');
+    register_setting('chatbot_chatgpt_knowledge_navigator', 'chatbot_chatgpt_kn_include_products');
+    register_setting('chatbot_chatgpt_knowledge_navigator', 'chatbot_chatgpt_kn_include_comments');
+
     add_settings_section(
         'chatbot_chatgpt_kn_include_exclude_section',
         'Knowledge Navigator Include/Exclude Settings',
@@ -101,49 +84,30 @@ function chatbot_chatgpt_kn_settings_init() {
         'chatbot_chatgpt_kn_include_exclude'
     );
 
-    // Register settings for comments separately since it's not a post type
-    register_setting(
-        'chatbot_chatgpt_knowledge_navigator',
-        'chatbot_chatgpt_kn_include_comments',
-        [
-            'type' => 'string',
-            'default' => 'No',
-            'sanitize_callback' => 'sanitize_text_field'
-        ]
+    add_settings_field(
+        'chatbot_chatgpt_kn_include_posts',
+        'Include Published Posts',
+        'chatbot_chatgpt_kn_include_posts_callback',
+        'chatbot_chatgpt_kn_include_exclude',
+        'chatbot_chatgpt_kn_include_exclude_section'
     );
 
-    // Register dynamic post type settings and fields
-    $published_types = chatbot_chatgpt_kn_get_published_post_types();
-    foreach ($published_types as $post_type => $label) {
+    add_settings_field(
+        'chatbot_chatgpt_kn_include_pages',
+        'Include Published Pages',
+        'chatbot_chatgpt_kn_include_pages_callback',
+        'chatbot_chatgpt_kn_include_exclude',
+        'chatbot_chatgpt_kn_include_exclude_section'
+    );
 
-        // Register the setting
-        $plural_type = $post_type === 'reference' ? 'references' : $post_type . 's';
-        $option_name = 'chatbot_chatgpt_kn_include_' . $plural_type;
+    add_settings_field(
+        'chatbot_chatgpt_kn_include_products',
+        'Include Published Products',
+        'chatbot_chatgpt_kn_include_products_callback',
+        'chatbot_chatgpt_kn_include_exclude',
+        'chatbot_chatgpt_kn_include_exclude_section'
+    );
 
-        register_setting(
-            'chatbot_chatgpt_knowledge_navigator',
-            $option_name,
-            array(
-                'type'              => 'string',
-                'sanitize_callback' => 'chatbot_chatgpt_sanitize_yes_no',
-                'default'           => 'No',
-            )
-        );
-
-        // Add the settings field
-        add_settings_field(
-            // 'chatbot_chatgpt_kn_include_' . $plural_type,
-            $option_name,
-            'Include ' . ucfirst($label),
-            'chatbot_chatgpt_kn_include_post_type_callback',
-            'chatbot_chatgpt_kn_include_exclude',
-            'chatbot_chatgpt_kn_include_exclude_section',
-            ['option_name' => $option_name]
-        );
-
-    }
-
-    // Add comments field
     add_settings_field(
         'chatbot_chatgpt_kn_include_comments',
         'Include Approved Comments',
@@ -153,38 +117,9 @@ function chatbot_chatgpt_kn_settings_init() {
     );
 
     // Knowledge Navigator Enhanced Responses - Ver 2.0.0
-    register_setting(
-        'chatbot_chatgpt_knowledge_navigator',
-        'chatbot_chatgpt_suppress_learnings',
-        array(
-            'type'              => 'string',
-            'sanitize_callback' => 'sanitize_text_field',
-        )
-    );
-    register_setting(
-        'chatbot_chatgpt_knowledge_navigator',
-        'chatbot_chatgpt_custom_learnings_message',
-        array(
-            'type'              => 'string',
-            'sanitize_callback' => 'sanitize_textarea_field',
-        )
-    );
-    register_setting(
-        'chatbot_chatgpt_knowledge_navigator',
-        'chatbot_chatgpt_enhanced_response_limit',
-        array(
-            'type'              => 'integer',
-            'sanitize_callback' => 'absint',
-        )
-    );
-    register_setting(
-        'chatbot_chatgpt_knowledge_navigator',
-        'chatbot_chatgpt_enhanced_response_include_excerpts',
-        array(
-            'type'              => 'string',
-            'sanitize_callback' => 'chatbot_chatgpt_sanitize_yes_no',
-        )
-    );
+    register_setting('chatbot_chatgpt_knowledge_navigator', 'chatbot_chatgpt_suppress_learnings');
+    register_setting('chatbot_chatgpt_knowledge_navigator', 'chatbot_chatgpt_custom_learnings_message');
+    register_setting('chatbot_chatgpt_knowledge_navigator', 'chatbot_chatgpt_enhanced_response_limit');
 
     add_settings_section(
         'chatbot_chatgpt_kn_enhanced_response_section',
@@ -217,25 +152,10 @@ function chatbot_chatgpt_kn_settings_init() {
         'chatbot_chatgpt_kn_enhanced_response_section'
     );
 
-    add_settings_field(
-        'chatbot_chatgpt_enhanced_response_include_excerpts',
-        'Include Post/Page Excerpts',
-        'chatbot_chatgpt_enhanced_response_include_excerpts_callback',
-        'chatbot_chatgpt_kn_enhanced_response',
-        'chatbot_chatgpt_kn_enhanced_response_section'
-    );
-
     // Analysis Tab
 
     // Knowledge Navigator Analysis settings tab - Ver 1.6.1
-    register_setting(
-        'chatbot_chatgpt_kn_analysis',
-        'chatbot_chatgpt_kn_analysis_output',
-        array(
-            'type'              => 'string',
-            'sanitize_callback' => 'sanitize_text_field',
-        )
-    );
+    register_setting('chatbot_chatgpt_kn_analysis', 'chatbot_chatgpt_kn_analysis_output');
 
     add_settings_section(
         'chatbot_chatgpt_kn_analysis_section',

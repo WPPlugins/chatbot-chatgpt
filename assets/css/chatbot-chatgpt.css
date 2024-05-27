@@ -1,5 +1,5 @@
 /* 
- * Kognetiks Chatbot - Stylesheet
+ * Kognetiks Chatbot for WordPress - Stylesheet
  * 
  * This CSS file contains styles for the Chatbot plugin.
  * It includes styles for the chatbot interface, messages, and other UI elements.
@@ -43,7 +43,7 @@
     display: inline-block;
     font: inherit !important;
     /*font-family: inherit !important;*/
-    box-shadow: 0 3px 6px rgba(0, 0, 0, 0.16);
+    box-shadow: 0px 3px 6px rgba(0, 0, 0, 0.16);
     box-sizing: border-box;
     min-width: 300px; /* Minimum width */
     max-width: 500px; /* Maximum width */
@@ -72,7 +72,7 @@
 }
 
 /* Support for a floating version of the chatbot - Ver 1.7.1 */
-.chatbot-floating-style {
+.floating-style {
     width: 1px;
     height: 1px;
     overflow: hidden;
@@ -90,7 +90,7 @@
 }
 
 /* Support for an embedded version of the chatbot - Ver 1.7.1 */
-.chatbot-embedded-style {
+.embedded-style {
     height: 50vh !important; /* Adjust as needed */
     overflow: hidden;
     position: relative !important; /* Keeps bot in the same position */
@@ -162,33 +162,19 @@
 
 #chatbot-chatgpt-conversation {
     flex-grow: 1;
-    padding: 10px 10px 10px 20px !important;
+    padding: 10px;
     overflow-y: auto;
     max-height: 90vh; /* Adjust the percentage as needed */
 }
 
-/* REPLACED IN V2.0.9 WITH BELOW */
-/* #chatbot-chatgpt-input {
+#chatbot-chatgpt-input {
     display: flex;
     padding: 10px;
     align-content: stretch;
     justify-content: center;
     align-items: center;
-} */
-
-/* REPLACED IN V2.0.9 INSTEAD OF ABOVE */
-#chatbot-chatgpt-input {
-    display: flex;
-    justify-content: center;
-    align-items: start;
-    gap: 5px;
-    width: 100%;
 }
 
-#chatbot-chatgpt-input-area {
-    flex-grow: 1;
-    max-width: 95%;
-}
 
 #chatbot-chatgpt-message {
     flex-grow: 1;
@@ -209,15 +195,6 @@
     padding: 1px 1px;
     margin-left: 1px;
     cursor: pointer;
-}
-
-#chatbot-chatgpt-buttons-container {
-    justify-content: center;
-    flex-grow: 0;
-    display: flex;
-    flex-direction: row;
-    align-items: center;
-    gap: 5px;
 }
 
 #chatbot-chatgpt-submit:hover {
@@ -292,20 +269,6 @@
     cursor: pointer;
 }
 
-/* Speech Recognition Button - Ver 2.1.5.1 */
-#chatbot-chatgpt-speech-recognition-btn:hover {
-    background-color: #dcdcdc !important; 
-}
-
-#chatbot-chatgpt-speech-recognition-btn {
-    background-color: #f1f1f1;
-    border: none;
-    border-radius: 1px;
-    padding: 1px 1px;
-    margin-left: 1px;
-    cursor: pointer;
-}
-
 /* CSS for append message */
 .chat-message {
     margin: 5px;
@@ -319,12 +282,13 @@
     font: inherit;
 }
 
-.chatbot-user-text {
+.user-text {
     display: inline-block;
     background-color: #007bff;
     color: #ffffff;
     padding: 5px 10px;
-    border-radius: 12px 12px 0 12px;
+    border-radius: 12px;
+    border-bottom-right-radius: 0;
     overflow-wrap: anywhere;
     font: inherit;
 }
@@ -333,29 +297,33 @@
     text-align: left;
 }
 
-.chatbot-bot-text {
+.bot-text {
     display: inline-block;
     /* font-weight: bold; */
     background-color: #5BC236;
     color: #ffffff;
     padding: 5px 10px;
-    border-radius: 12px 12px 12px 0;
+    border-radius: 12px;
+    border-bottom-left-radius: 0;
     overflow-wrap: anywhere;
     font: inherit;
 }
 
 .error-message {
     display: inline-block;
+    /* font-weight: bold; */
     background-color: red;
     color: black;
     padding: 5px 10px;
-    border-radius: 12px 12px 12px 0;
+    border-radius: 12px;
+    border-bottom-left-radius: 0;
     overflow-wrap: anywhere;
     font: inherit;
 }
 
 .error-text {
     color: black;
+    font-weight: bolder;
     font: inherit;
 }
 
@@ -376,7 +344,7 @@
     border-radius: 1px;
     justify-content: center;
     flex-wrap: nowrap;
-    margin-top: 0;
+    margin-top: 0px
 }
 
 .chatbot-collapse-btn:hover {
@@ -446,13 +414,17 @@
     background-color: #dcdcdc;
 }
 
-#chatbot-chatgpt-title.title {
+#chatbot-chatgpt-custom-buttons {
+    text-align: center;
+}
+
+#chatgptTitle.title {
     color: #ffffff;
     font-size: inherit;
     flex-grow: 1;
 }
 
-.chatbot-typing-indicator {
+.typing-indicator {
     display: inline-flex;
     justify-content: flex-start;
     background-color: #5BC236;
@@ -460,33 +432,18 @@
     border-radius: 12px 12px 12px 0;
 }
 
-.chatbot-typing-dot {
+.typing-dot {
     margin-right: 3px;
     animation: typing 1s infinite;
     color: #ffffff;
 }
 
-.chatbot-typing-dot:nth-child(2) {
+.typing-dot:nth-child(2) {
     animation-delay: 0.2s;
 }
 
-.chatbot-typing-dot:nth-child(3) {
+.typing-dot:nth-child(3) {
     animation-delay: 0.4s;
-}
-
-.chatbot-attribution {
-    text-align: center;
-    font-size: 11px;
-}
-
-.chatbot-attribution-link {
-    text-decoration: none;
-    font-size: 10px;
-}
-
-.chatbot-attribution-text {
-    text-align: center;
-    font-size: 11px;
 }
 
 @keyframes typing {
@@ -501,30 +458,12 @@
     }
 }
 
-/* REPLACED IN V2.0.9 WITH BELOW */
-/* #chatbot-chatgpt-custom-buttons {
-    text-align: center;
-} */
-
-/* REPLACED IN V2.0.9 INSTEAD OF ABOVE */
-#chatbot-chatgpt-custom-buttons {
-    justify-content: center;
-    flex-grow: 0;
-    display: flex;
-    flex-direction: row;
-    align-items: center;
-    gap: 5px;
-    padding: 5px;
-}
-
 .chatbot-chatgpt-custom-button-class {
     background-color: #3B82F6;
     color: #ffffff;
     padding: 0.5rem 1rem;
     border-radius: 0.25rem;
     text-decoration: none;
-    align-items: center;
-    display: inline-flex;
   }
 
 .chatbot-chatgpt-custom-button-class:hover {
@@ -541,229 +480,13 @@
     text-decoration: none !important;
 }
 
-/* Original history class - keep for backward compatibility */
 .chatbot-chatgpt-chatbot-history {
     display: flex;
     flex-direction: column;
-    align-items: flex-start;
-    justify-content: flex-start;
+    align-items: left;
+    justify-content: left;
     padding: 10px;
     background-color: #f1f1f1;
     border-radius: 5px;
     margin: 10px;
 }
-
-/* Override for conversation history shortcode date groups */
-.chatbot-chatgpt-chatbot-history-wrapper .chatbot-chatgpt-chatbot-history {
-    display: block;
-    flex-direction: initial;
-    align-items: initial;
-    justify-content: initial;
-    padding: 0;
-    background-color: transparent;
-    border-radius: 0;
-    margin: 0 0 20px 0;
-}
-
-/* Added in Version 2.0.3 - 2024 05 29 */
-@media only screen and (max-width: 600px) {
-    #chatbot-chatgpt-conversation {
-        flex-grow: 1;
-        padding: 10px;
-        overflow-y: auto;
-        max-height: 200px; /* Adjust the percentage as needed */
-    }
-}
-    
-/* Added in Version 2.0.3 - 2024 05 29 */
-@media only screen and (min-width: 600px) {
-#chatbot-chatgpt-conversation {
-    flex-grow: 1;
-    padding: 10px;
-    overflow-y: auto;
-    max-height: 400px; /* Adjust the percentage as needed */
-    }
-}
-
-/* Added in Version 2.2.7 - 2025 03 17 */
-#chatbot-chatgpt-header {
-    position: relative;
-}
-
-/* Added in Version 2.2.7 - 2025 03 17 */
-.chatbot-resize-btn {
-    position: relative;
-    display: flex;
-    align-items: center;
-    background-color: #f1f1f1;
-    border: none;
-    cursor: pointer;
-    text-align: center;
-    /* Adjusted padding - Ver 1.8.6 */
-    padding: 1px;
-    border-radius: 1px;
-    justify-content: center;
-    flex-wrap: nowrap;
-    margin-top: 0;
-}
-
-.chatbot-resize-btn:hover {
-    background-color: #dcdcdc;    
-}
-
-/* Added in Version 2.2.7 - 2025 03 17 */
-.chatbot-resize-up-btn {
-    position: relative;
-    display: flex;
-    align-items: center;
-    background-color: #f1f1f1;
-    border: none;
-    cursor: pointer;
-    text-align: center;
-    /* Adjusted padding - Ver 1.8.6 */
-    padding: 1px;
-    border-radius: 1px;
-    justify-content: center;
-    flex-wrap: nowrap;
-    margin-top: 0;
-}
-
-.chatbot-resize-up-btn:hover {
-    background-color: #dcdcdc;    
-}
-
-
-/* Added in Version 2.2.7 - 2025 03 17 */
-.chatbot-resize-down-btn {
-    position: relative;
-    display: flex;
-    align-items: center;
-    background-color: #f1f1f1;
-    border: none;
-    cursor: pointer;
-    text-align: center;
-    /* Adjusted padding - Ver 1.8.6 */
-    padding: 1px;
-    border-radius: 1px;
-    justify-content: center;
-    flex-wrap: nowrap;
-    margin-top: 0;
-}
-
-.chatbot-resize-down-btn:hover {
-    background-color: #dcdcdc;    
-}
-
-/* Added in Version 2.2.7 - 2025 03 17 */
-.chatbot-header-actions {
-    position: absolute;
-    top: 10px;
-    right: 10px;
-    display: flex;
-    gap: 5px;
-}
-
-#chatbot-widget-iframe {
-    max-width: none;
-    max-height: none;
-    overflow: visible;
-    border: none !important;
-    outline: none !important;
-    box-shadow: none !important;
-}
-
-iframe {
-    border: none !important;
-    outline: none !important;
-    box-shadow: none !important;
-}
-
-html, body {
-    overflow-x: hidden; /* Prevents unwanted horizontal scrolling */
-}
-
-/* Conversation History Styles - Ver 2.3.6 */
-.chatbot-chatgpt-chatbot-history-wrapper {
-    margin: 20px 0;
-}
-
-.chatbot-chatgpt-chatbot-history > a {
-    display: block;
-    padding: 10px;
-    background-color: #f0f0f0;
-    border: 1px solid #ddd;
-    text-decoration: none;
-    color: #333;
-    font-weight: bold;
-    margin-bottom: 5px;
-}
-
-.chatbot-chatgpt-chatbot-history > a:hover {
-    background-color: #e0e0e0;
-}
-
-.chatbot-chatgpt-chatbot-history .thread-messages {
-    padding: 10px;
-    background-color: #fafafa;
-    border: 1px solid #ddd;
-}
-
-.chatbot-chatgpt-chatbot-history .history-message {
-    margin-bottom: 15px;
-    padding: 10px;
-    border-left: 3px solid #ddd;
-}
-
-.chatbot-chatgpt-chatbot-history .history-message.user-message {
-    background-color: #e3f2fd;
-    border-left-color: #2196f3;
-}
-
-.chatbot-chatgpt-chatbot-history .history-message.bot-message {
-    background-color: #f5f5f5;
-    border-left-color: #4caf50;
-}
-
-.chatbot-chatgpt-chatbot-history .history-message b {
-    /* display: block; */
-    margin-bottom: 5px;
-    color: #555;
-}
-
-.chatbot-chatgpt-chatbot-history .message-content {
-    line-height: 1.6;
-}
-
-.chatbot-chatgpt-chatbot-history .message-content ul,
-.chatbot-chatgpt-chatbot-history .message-content ol {
-    margin: 10px 0;
-    padding-left: 30px;
-}
-
-.chatbot-chatgpt-chatbot-history .message-content li {
-    margin: 5px 0;
-}
-
-.chatbot-chatgpt-chatbot-history .message-content a {
-    color: #2196f3;
-    text-decoration: underline;
-}
-
-.chatbot-chatgpt-chatbot-history .message-content a:hover {
-    color: #1976d2;
-}
-
-.chatbot-chatgpt-chatbot-history .message-content p {
-    margin: 10px 0;
-}
-
-.chatbot-chatgpt-chatbot-history .message-content h1,
-.chatbot-chatgpt-chatbot-history .message-content h2,
-.chatbot-chatgpt-chatbot-history .message-content h3,
-.chatbot-chatgpt-chatbot-history .message-content h4,
-.chatbot-chatgpt-chatbot-history .message-content h5,
-.chatbot-chatgpt-chatbot-history .message-content h6 {
-    margin: 15px 0 10px 0;
-    font-weight: bold;
-}
-

@@ -1,6 +1,6 @@
 <?php
 /**
- * Kognetiks Chatbot - Globals - Ver 1.6.5
+ * Kognetiks Chatbot for WordPress - Globals - Ver 1.6.5
  *
  * This file contains the code for global variables used
  * by the program.
@@ -10,69 +10,79 @@
 
 // If this file is called directly, abort.
 if ( ! defined( 'WPINC' ) ) {
-    die();
+    die;
 }
 
-// Declare global language code variable
-global $chatbot_chatgpt_language_code;
+// Declare the $stopWords array as global
+// List of common stop words to be ignored
+global $stopWords;
+$stopWords = [
+    "a", "about", "above", "after", "again", "against", "all", "am", "an", "and", "any", "are", "aren't", "as", "at",
+    "b", "be", "because", "been", "before", "being", "below", "between", "both", "but", "by",
+    "c", "can", "can't", "cannot", "could", "couldn't",
+    "d", "did", "didn't", "do", "does", "doesn't", "doing", "don't", "down", "during",
+    "e", "each",
+    "f", "few", "for", "from", "further",
+    "g",
+    "h", "had", "hadn't", "has", "hasn't", "have", "haven't", "having", "he", "he'd", "he'll", "he's", "her", "here", "here's", "hers", "herself", "him", "himself", "his", "how", "how's",
+    "i", "i'd", "i'll", "i'm", "i've", "if", "in", "into", "is", "isn't", "it", "it's", "its", "itself",
+    "j", "k",
+    "l", "let's",
+    "m", "me", "more", "most", "mustn't", "my", "myself",
+    "n", "no", "nor", "not",
+    "o", "of", "off", "on", "once", "only", "or", "other", "ought", "our", "ours" ,"ourselves", "out", "over", "own",
+    "p", "q",
+    "r", "re",
+    "s", "same", "shan't", "she", "she'd", "she'll", "she's", "should", "shouldn't", "so", "some", "such",
+    "t", "than", "that", "that's", "the", "their", "theirs", "them", "themselves", "then", "there", "there's", "these", "they", "they'd", "they'll", "they're", "they've", "this", "those", "through", "to", "too",
+    "u", "under", "until", "up",
+    "v", "very",
+    "w", "was", "wasn't", "we", "we'd", "we'll", "we're", "we've", "were", "weren't", "what", "what's", "when", "when's", "where", "where's", "which", "while", "who", "who's", "whom", "why", "why's", "with", "won't", "would", "wouldn't",
+    "x",
+    "y", "you", "you'd", "you'll", "you're", "you've", "your", "yours", "yourself", "yourselves",
+    "z"
+];
 
-// Get the site language using get_locale()
-$chatbot_chatgpt_installed_language_code = get_locale();
 
-// DIAG - Log the site language
-// error_log('[Chatbot] [chatbot-globals.php] Site locale: ' . $chatbot_chatgpt_installed_language_code);
+// Declare the $learningMessages array as global
+global $learningMessages;
+$learningMessages = [
+    " Please note that I'm continuously enhancing my abilities. In the meantime, you can find more information here: ",
+    " I am currently in the process of expanding my knowledge. For additional details, please check: ",
+    " Just a heads up - I am actively improving each day. Meanwhile, you can explore more information at: ",
+    " As I am still mastering the ropes, I encourage you to visit: ",
+    " I am constantly evolving and learning. For now, you can check out: ",
+    " Keep in mind, I'm on a journey of continuous learning. Feel free to revisit any time. Meanwhile, you might find this useful: ",
+    " I'm still in the learning phase, so your patience is greatly appreciated. You might find what you're looking for here: "
+];
 
-// Set a default language code if site language is not set
-if ( empty( $chatbot_chatgpt_installed_language_code ) ) {
-    $chatbot_chatgpt_installed_language_code = "en_US";
-}
+// Declare the $errorResponses array as global
+global $errorResponses;
+$errorResponses = [
+    " It seems there may have been an issue with the OpenAI API. Let's try again later.",
+    " Unfortunately, we might have encountered a problem with the OpenAI API. Please give it another shot in a little while.",
+    " I apologize, but it appears there's a hiccup with the OpenAI API at the moment. We can attempt this again later.",
+    " The OpenAI API seems to be experiencing difficulties right now. We can come back to this when it's resolved.",
+    " I'm sorry, but it seems like there's an error from the OpenAI API side. Please retry in a bit.",
+    " There might be a temporary issue with the OpenAI API. Please try your request again in a little while.",
+    " The OpenAI API encountered an error, but don't worry, it happens. Let's give it another shot later.",
+    " It looks like there could be a technical problem with the OpenAI API. Feel free to try again in a bit to see if things are working smoothly."
+];
 
-// Load the global arrays for the determined language
-chatbot_chatgpt_load_globals($chatbot_chatgpt_installed_language_code);
-
-// Load chatbot language globals based on the site language.
-function chatbot_chatgpt_load_globals($language_code) {
-
-    global $chatbot_chatgpt_language_code;
-    global $chatbot_chatgpt_globals_loaded;
-
-    // If the globals have already been loaded, return
-    if ( $chatbot_chatgpt_globals_loaded ) {
-        // DIAG - Diagnostics - Ver 2.4.5
-        // error_log('[Chatbot] [chatbot-globals.php]Globals already loaded for language: ' . $language_code);
-        return;
-    }
-
-    // Set the global language code
-    $chatbot_chatgpt_language_code = $language_code;
-
-    // Log the selected language code
-    // error_log('[Chatbot] [chatbot-globals.php] Loading globals for language: ' . $language_code);
-
-    // Define the file path for translations
-    // Supported languages: en, es, ru, uk, cs, de, fr, it, pl, pt
-    // The file path is constructed using the first 2 characters of the language code
-    // (e.g., 'uk_UA' -> 'uk' -> 'chatbot-globals-uk.php')
-    $file_path = plugin_dir_path(__FILE__) . 'translations/chatbot-globals-' . substr(strtolower($language_code), 0, 2) . '.php';
-
-    // Check if the file exists and include it, else log a warning
-    if ( file_exists($file_path) ) {
-        require_once $file_path;
-        // error_log('[Chatbot] [chatbot-globals.php] Loaded translation file: ' . $file_path);
-        $chatbot_chatgpt_globals_loaded = true;
-    } else {
-        // Fall back to English if the file does not exist
-        $chatbot_chatgpt_language_code = "en_US";
-        $fallback_file = plugin_dir_path(__FILE__) . 'translations/chatbot-globals-en.php';
-        require_once $fallback_file;
-        // error_log('[Chatbot] [chatbot-globals.php] Translation file not found for ' . $language_code . '. Falling back to English: ' . $fallback_file);
-        $chatbot_chatgpt_globals_loaded = true;
-    }
-
-    // Log a warning if the file could not be loaded
-    if ( ! $chatbot_chatgpt_globals_loaded ) {
-        error_log ('[Chatbot] [chatbot-globals.php] Could not load translation file: ' . $file_path);
-        $chatbot_chatgtp_globals_loaded = false;
-    }
-
-}
+// Declare the $chatbot_chatgpt_bot_prompt as global - Ver 1.6.6
+global $chatbot_chatgpt_bot_prompt;
+$chatbot_chatgpt_bot_prompt = [
+    "Enter your question ...",
+    "Ask me a question ...",
+    "I'm listening ...",
+    "I'm here to help ...",
+    "Please share your thoughts ...",
+    "Feel free to ask me anything ...",
+    "Go ahead and ask away ...",
+    "What are you thinking ...",
+    "Any thoughts to share ...",
+    "Any specific questions ...",
+    "What are you pondering ...",
+    "What's on your mind ...",
+    "What would you like to talk about ..."
+];

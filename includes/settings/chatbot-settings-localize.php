@@ -1,6 +1,6 @@
 <?php
 /**
- * Kognetiks Chatbot - Localize
+ * Kognetiks Chatbot for WordPress - Localize
  *
  * This file contains the code for the Chatbot settings page.
  * It localizes the settings and other parameters.
@@ -11,7 +11,7 @@
 
 // If this file is called directly, abort.
 if ( ! defined( 'WPINC' ) ) {
-    die();
+    die;
 }
 
 function chatbot_chatgpt_localize(){
@@ -28,29 +28,17 @@ function chatbot_chatgpt_localize(){
         'chatbot_chatgpt_custom_avatar_icon_setting' => '',
         'chatbot_chatgpt_custom_button_name_1' => '',
         'chatbot_chatgpt_custom_button_name_2' => '',
-        'chatbot_chatgpt_custom_button_name_3' => '',
-        'chatbot_chatgpt_custom_button_name_4' => '',
         'chatbot_chatgpt_custom_button_url_1' => '',
         'chatbot_chatgpt_custom_button_url_2' => '',
-        'chatbot_chatgpt_custom_button_url_3' => '',
-        'chatbot_chatgpt_custom_button_url_4' => '',
         'chatbot_chatgpt_disclaimer_setting' => 'No',
-        'chatbot_chatgpt_display_style' => 'floating',
         'chatbot_chatgpt_enable_custom_buttons' => 'Off',
         'chatbot_chatgpt_initial_greeting' => 'Hello! How can I help you today?',
-        'chatbot_chatgpt_model_choice' => 'gpt-5.6-terra',
+        'chatbot_chatgpt_model_choice' => 'gpt-3.5-turbo',
         'chatbot_chatgpt_start_status' => 'closed',
         'chatbot_chatgpt_start_status_new_visitor' => 'closed',
         'chatbot_chatgpt_subsequent_greeting' => 'Hello again! How can I help you?',
         'chatbot_chatgpt_width_setting' => 'Narrow',
-        'chatbot_chatgpt_force_page_reload' => 'No',
-        'chatbot_chatgpt_conversation_continuation' => 'Off',
-        'chatbot_chatgpt_diagnostics' => 'Off',
-        'chatbot_chatgpt_appearance_open_icon' => '',
-        'chatbot_chatgpt_appearance_collapse_icon' => '',
-        'chatbot_chatgpt_appearance_erase_icon' => '',
-        'chatbot_chatgpt_appearance_mic_enabled_icon' => '',
-        'chatbot_chatgpt_appearance_mic_disabled_icon' => '',
+        'chatbot_chatgpt_diagnostics' => 'Off'
     );
 
     // Revised for Ver 1.5.0 
@@ -66,14 +54,9 @@ function chatbot_chatgpt_localize(){
         'chatbot_chatgpt_custom_avatar_icon_setting',
         'chatbot_chatgpt_custom_button_name_1',
         'chatbot_chatgpt_custom_button_name_2',
-        'chatbot_chatgpt_custom_button_name_3',
-        'chatbot_chatgpt_custom_button_name_4',
         'chatbot_chatgpt_custom_button_url_1',
         'chatbot_chatgpt_custom_button_url_2',
-        'chatbot_chatgpt_custom_button_url_3',
-        'chatbot_chatgpt_custom_button_url_4',
         'chatbot_chatgpt_disclaimer_setting',
-        'chatbot_chatgpt_display_style',
         'chatbot_chatgpt_enable_custom_buttons',
         'chatbot_chatgpt_initial_greeting',
         'chatbot_chatgpt_model_choice',
@@ -81,21 +64,34 @@ function chatbot_chatgpt_localize(){
         'chatbot_chatgpt_start_status_new_visitor',
         'chatbot_chatgpt_subsequent_greeting',
         'chatbot_chatgpt_width_setting',
-        'chatbot_chatgpt_force_page_reload',
-        'chatbot_chatgpt_conversation_continuation',
-        'chatbot_chatgpt_diagnostics',
-        'chatbot_chatgpt_appearance_open_icon',
-        'chatbot_chatgpt_appearance_collapse_icon',
-        'chatbot_chatgpt_appearance_erase_icon',
-        'chatbot_chatgpt_appearance_mic_enabled_icon',
-        'chatbot_chatgpt_appearance_mic_disabled_icon',
+        'chatbot_chatgpt_diagnostics'
     );
 
-    $kchat_settings = [];
+    $chatbot_settings = array();
     foreach ($option_keys as $key) {
         $default_value = $defaults[$key] ?? '';
-        $kchat_settings[$key] = esc_attr(get_option($key, $default_value));
+        $chatbot_settings[$key] = esc_attr(get_option($key, $default_value));
+        // DIAG - Log key and value
+        // back_trace( 'NOTICE', 'Key: ' . $key . ', Value: ' . $chatbot_settings[$key]);
     }
 
+    // FIXME - WAS ADDED IN 1.6.1
+    // Update localStorage - Ver 1.6.1
+    echo "<script type=\"text/javascript\">
+    //DIAG - Diagnostics
+    // console.log('chatbot_chatgpt_settings_localize.php - start');
+    document.addEventListener('DOMContentLoaded', (event) => {
+        // Encode the chatbot settings array into JSON format for use in JavaScript
+        let chatbotSettings = " . json_encode($chatbot_settings) . ";
+        Object.keys(chatbotSettings).forEach((key) => {
+            // DIAG - Diagnostics
+            // console.log('VIA PHP LOCALIZE Setting ' + key + ' ' + chatbotSettings[key] + ' in localStorage');
+            localStorage.setItem(key, chatbotSettings[key]);
+        });
+        // Moved inside the DOMContentLoaded event listener
+        // console.log('chatbot_chatgpt_settings_localize.php - finish');
+    });
+    </script>";
+    
 
 }
