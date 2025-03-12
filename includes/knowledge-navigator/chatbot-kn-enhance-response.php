@@ -1,6 +1,6 @@
 <?php
 /**
- * Kognetiks Chatbot - Knowledge Navigator - Enhance Response - Ver 1.6.9 - Updated in Ver 2.2.9
+ * Kognetiks Chatbot - Knowledge Navigator - Enhance Response - Ver 1.6.9
  * 
  * Updates
  * 
@@ -19,124 +19,8 @@ if ( ! defined( 'WPINC' ) ) {
     die();
 }
 
-/**
- * Plain excerpt text safe to append to a chat reply.
- *
- * WordPress auto-excerpts end in the excerpt-more string "[&hellip;]".
- * The chatbot renderer escapes "&", so that marker would appear as the
- * literal text [&hellip;]. Turn it into a triple ellipsis, and decode any
- * other entities so they are not escaped a second time.
- *
- * @param string $post_excerpt Excerpt HTML or text from get_the_excerpt().
- * @return string
- */
-function chatbot_chatgpt_normalize_excerpt_for_chat( $post_excerpt ) {
-
-    if ( ! is_string( $post_excerpt ) || $post_excerpt === '' ) {
-        return '';
-    }
-
-    $post_excerpt = html_entity_decode( $post_excerpt, ENT_QUOTES | ENT_HTML5, 'UTF-8' );
-    $post_excerpt = html_entity_decode( $post_excerpt, ENT_QUOTES | ENT_HTML5, 'UTF-8' );
-    $post_excerpt = wp_strip_all_tags( $post_excerpt );
-    $post_excerpt = preg_replace( '/\[\s*(?:\x{2026}|&hellip;|&#0*8230;|&#x0*2026;|\.{3})\s*\]/iu', '...', $post_excerpt );
-
-    return trim( (string) $post_excerpt );
-
-}
-
-function chatbot_chatgpt_enhance_with_tfidf($message) {
-
-    global $wpdb;
-    global $learningMessages;
-    global $stopWords;
-
-    $enhanced_response = "";
-    $results = array();
-    $limit = esc_attr(get_option('chatbot_chatgpt_enhanced_response_limit', 3));
-
-    $search_results = chatbot_chatgpt_content_search($message);
-
-    // Access the 'results' key from the returned array
-    $results = isset($search_results['results']) ? $search_results['results'] : [];
-
-    // Convert results to indexed array
-    $results = array_values($results);
-
-    // Select top three results
-    $results = array_slice($results, 0, $limit);
-    $links = [];
-
-    // Option - Include Title in Enhanced Response
-    $include_title = esc_attr(get_option('chatbot_chatgpt_enhanced_response_include_title', 'yes'));
-
-    // Decide if the links to site content and exceprts should be included in the response
-    $include_post_or_page_excerpt = esc_attr(get_option('chatbot_chatgpt_enhanced_response_include_excerpts', 'No'));
-
-    foreach ($results as $result) {
-
-        if (is_array($result) && isset($result['title'], $result['url'], $result['ID'])) {
-            $title = esc_html( (string) $result['title'] );
-            $url   = esc_url( (string) $result['url'] );
-            if ('yes' == $include_title) {
-                $links[] = "<li>[" . $title . "](" . $url . ")</li>";
-            } else {
-                $links[] = "[here](" . $url . ")";
-            }
-
-            if ($include_post_or_page_excerpt == 'Yes') {
-                $post_excerpt = chatbot_chatgpt_normalize_excerpt_for_chat( get_the_excerpt( $result['ID'] ) );
-                if (!empty($post_excerpt)) {
-                    $links[] = "<li>" . esc_html( $post_excerpt ) . "</li>";
-                }
-            }
-        }
-
-    }
-
-    if (!empty($links)) {
-
-        if ('no' == $include_title) {
-            // Formatting: here, here, and here.
-            $links_string = implode(", ", $links);
-            $links_string = ltrim($links_string, ',');
-            $links_string = $links_string . ".";
-        } else {
-            // Formatting: bullet list
-            $links_string = implode("", $links);
-        }
-
-        // Determine the pre-message based on the settings
-        if (get_locale() !== "en_US") {
-            $localized_learningMessages = get_localized_learningMessages(get_locale(), $learningMessages);
-        } else {
-            $localized_learningMessages = $learningMessages;
-        }
-
-        $chatbot_chatgpt_suppress_learnings = esc_attr(get_option('chatbot_chatgpt_suppress_learnings', 'Random'));
-        $chatbot_chatgpt_custom_learnings_message = esc_attr(get_option('chatbot_chatgpt_custom_learnings_message', 'More information may be found here ...'));
-
-        if ('Random' == $chatbot_chatgpt_suppress_learnings) {
-            $enhanced_response .= "\n\n" . $localized_learningMessages[array_rand($localized_learningMessages)] . " ";
-        } elseif ('Custom' == $chatbot_chatgpt_suppress_learnings) {
-            $enhanced_response .= "\n\n" . $chatbot_chatgpt_custom_learnings_message . " ";
-        }
-
-        // Append the links to the enhanced response
-        if ('yes' == $include_title) {
-            $enhanced_response .= '<ul>' . $links_string . '</ul>';
-        } else {
-            $enhanced_response .= $links_string;
-        }
-
-    }
-
-    return !empty($enhanced_response) ? $enhanced_response : null;
-
-}
-
 // Enhance the response with TF-IDF - Ver 1.6.9
-function chatbot_chatgpt_enhance_with_tfidf_deprecated($message) {
+function chatbot_chatgpt_enhance_with_tfidf($message) {
     
     global $wpdb;
     global $learningMessages;
@@ -162,6 +46,10 @@ function chatbot_chatgpt_enhance_with_tfidf_deprecated($message) {
     $words = explode(" ", $message);
     $words = array_diff($words, $stopWords);
 
+    // DIAG - Diagnostics - Ver 2.2.1
+    // back_trace( 'NOTICE', 'Input message: ' . $message);
+    // back_trace( 'NOTICE', 'Processed words: ' . implode(", ", $words));
+
     // Initialize arrays to hold word scores and results
     $word_scores = array();
     $results = array();
@@ -175,6 +63,8 @@ function chatbot_chatgpt_enhance_with_tfidf_deprecated($message) {
         $total_score = $wpdb->get_var($query);
         // Store the word and its total score
         $word_scores[$word] = $total_score ? $total_score : 0;
+        // DIAG - Diagnostics - Ver 2.2.1
+        // back_trace( 'NOTICE', 'Word: ' . $word . ', Score: ' . $word_scores[$word]);
     }
 
     // Sort words by their scores (lowest to highest)
@@ -205,12 +95,15 @@ function chatbot_chatgpt_enhance_with_tfidf_deprecated($message) {
         // Execute the query
         $rows = $wpdb->get_results($query);
 
+        // Diagnostics - Ver 2.2.1
+        // back_trace( 'NOTICE', 'SQL Query: ' . $query );
+
         // Check if matches are found
         if ($rows) {
             foreach ($rows as $row) {
-                if ( ! chatbot_chatgpt_is_post_eligible_for_knowledge( (int) $row->pid ) ) {
-                    continue;
-                }
+
+                // Diagnostics - Ver 2.2.1
+                // back_trace( 'INFO', 'Match found: PID=' . $row->pid . ', URL=' . $row->url . ', Title=' . $row->title . ', Score=' . $row->total_score . ', Word Matches=' . $row->word_match_count);
                 
                 $result_key = hash('sha256', $row->url);
                 if (!isset($results[$result_key])) {
@@ -230,12 +123,18 @@ function chatbot_chatgpt_enhance_with_tfidf_deprecated($message) {
             }
         } else {
 
+            // back_trace( 'NOTICE', 'No matches found for num_words_to_match=' . $num_words_to_match);
             
         }
 
         $num_words_to_match--;
 
     }
+
+    // DIAG - Diagnostics - Ver 2.2.1
+    // foreach ($results as $result) {
+    //     back_trace( 'NOTICE', 'Final result: PID=' . $result['pid'] . ', URL=' . $result['url'] . ', Title=' . $result['title'] . ', Score=' . $result['score'] . ', Word Matches=' . $result['word_match_count']);
+    // }
 
     // Convert results to indexed array
     $results = array_values($results);
@@ -252,21 +151,41 @@ function chatbot_chatgpt_enhance_with_tfidf_deprecated($message) {
 
     foreach ($results as $result) {
 
-        if (is_object($result) && isset($result->post_title, $result->url, $result->ID)) {
-            if ('yes' == $include_title) {
-                $links[] = "<li>[" . $result->post_title . "](" . $result->url . ")</li>";
-            } else {
-                $links[] = "[here](" . $result->url . ")";
+        if ('yes' == $include_title) {
+
+            $links[] = "<li>[" . $result['title'] . "](" . $result['url'] . ")</li>";
+
+        } else {
+
+            $links[] = "[here](" . $result['url'] . ")";
+
+        }
+
+        // DIAG - Diagnostics - Ver 2.2.1
+        // back_trace( 'NOTICE', '$include_post_or_page_excerpt: ' . $include_post_or_page_excerpt );
+
+        if ($include_post_or_page_excerpt == 'Yes') {
+
+            // DIAG - Diagnostics - Ver 2.2.1
+            // back_trace( 'NOTICE', 'Generating AI summary for $result[pid]: ' . $result['pid'] );
+
+            // $ai_summary = ksum_generate_ai_summary($result['pid']);
+            // if (!empty($ai_summary)) {
+            //     $links[] = "<li>" . $ai_summary . "</li>";
+            // }
+
+            // Fetch the post or page excerpt
+            $post_excerpt = get_the_excerpt($result['pid']);
+
+            if (!empty($post_excerpt)) {
+                $links[] = "<li>" . $post_excerpt . "</li>";
             }
 
-            if ($include_post_or_page_excerpt == 'Yes') {
-                $post_excerpt = chatbot_chatgpt_normalize_excerpt_for_chat( get_the_excerpt( $result->ID ) );
-                if (!empty($post_excerpt)) {
-                    $links[] = "<li>" . $post_excerpt . "</li>";
-                }
-            }
-        
+            // DIAG - Diagnostics - Ver 2.2.1
+            // back_trace( 'NOTICE', '$ai_summary: ' . $ai_summary );
+
         }
+
     }
 
     if (!empty($links)) {

@@ -159,6 +159,4 @@ $chatbot_chatgpt_fixed_literal_messages = [
     "Konversation gelöscht. Bitte warten, während die Seite neu geladen wird.",                                     // [16]
     "Konversation gelöscht.",                                                                                       // [17]
     "Konversation nicht gelöscht.",                                                                                 // [18]
-    "Das System ist mit der Verarbeitung von Anfragen beschäftigt. Bitte versuchen Sie es später erneut.",          // [19]
-    "Nachricht in Warteschlange gestellt. Verarbeitung läuft...",                                                   // [20]
 ];

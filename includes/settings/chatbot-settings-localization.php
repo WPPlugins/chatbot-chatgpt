@@ -34,6 +34,11 @@ function get_localized_stopwords($language_code, $stopWords) {
 // Use ChatGPT to translate global variables - Ver 1.7.2
 function localize_global_stopwords($language_code, $stopWords) {
 
+    // DIAG - Log the language code
+    // back_trace( 'NOTICE', '$language_code: ' . $language_code);
+    // DIAG - Log the message
+    // back_trace( 'NOTICE', '$stopWords: ' . print_r($stopWords, true));
+
     $stopWordsTemp = $stopWords;
 
     // Get the API key
@@ -56,26 +61,22 @@ function localize_global_stopwords($language_code, $stopWords) {
     );
 
     // Model and Message for testing
-    $model = chatbot_chatgpt_resolve_openai_chat_model();
+    $model = esc_attr(get_option('chatbot_chatgpt_model_choice', 'gpt-3.5-turbo'));
 
     $stopWords_string = implode(", ", $stopWords);
     $stopWords = "Translate the global variables into " . $language_code . ":\n\n" . $stopWords_string;
+    // DIAG - Log the message
+    // back_trace( 'NOTICE', '$stopWords ' . $stopWords);
 
     $body = array(
         'model' => $model,
+        'max_tokens' => 10000,
+        'temperature' => 0.5,
         'messages' => array(
             array('role' => 'system', 'content' => 'You are a master translator whose job it is to translate word-for-word anything sent to you.  The language code will be provided in the format of [language code]_[COUNTRY CODE], where the language code is a two-letter code based on the ISO 639-1 standard.  Return only the list of translated words without the English.'),
             array('role' => 'user', 'content' => $stopWords)
         ),
     );
-    if ( ! chatbot_openai_doesnt_support_temperature( $model ) ) {
-        $body['temperature'] = 0.5;
-    }
-    if ( chatbot_openai_requires_max_completion_tokens( $model ) ) {
-        $body['max_completion_tokens'] = 10000;
-    } else {
-        $body['max_tokens'] = 10000;
-    }
 
     $args = array(
         'headers' => $headers,
@@ -86,17 +87,25 @@ function localize_global_stopwords($language_code, $stopWords) {
     );
 
     $response = wp_remote_post($api_url, $args);
+    // DIAG - Log the response
+    // back_trace( 'NOTICE', 'localize_global_variables - $response: ' . print_r($response, true));
 
     if (is_wp_error($response)) {
+        // DIAG - Log the error message
+        // back_trace( 'NOTICE', '$response->get_error_message(): ' . $response->get_error_message());
         return 'WP_Error: ' . $response->get_error_message() . '. Please check Settings for a valid API key or your OpenAI account for additional information.';
     }
 
     $response_body = json_decode(wp_remote_retrieve_body($response), true);
+    // DIAG - Log the response body
+    // back_trace( 'NOTICE', '$response_body ' . print_r($response_body, true));
 
     // Convert the translated string back to an array
     if (!empty($response_body['choices'][0]['message']['content'])) {
         // Convert the translated string back to an array
         $translated_array = explode(", ", $response_body['choices'][0]['message']['content']);
+        // DIAG - Log the translations
+        // back_trace( 'NOTICE', 'STOP WORDS TRANSLATION ' . print_r($translated_array, true));
     } else {
         $translated_array = $stopWordsTemp;
     }
@@ -126,6 +135,11 @@ function get_localized_learningMessages($language_code, $learningMessages) {
 // Use ChatGPT to translate global variables - Ver 1.7.2
 function localize_global_learningMessages($language_code, $learningMessages) {
 
+    // DIAG - Log the language code
+    // back_trace( 'NOTICE', '$language_code: ' . $language_code);
+    // DIAG - Log the message
+    // back_trace( 'NOTICE', '$learningMessages: ' . print_r($learningMessages, true));
+
     $learningMessagesTemp = $learningMessages;
 
     // Get the API key
@@ -148,26 +162,23 @@ function localize_global_learningMessages($language_code, $learningMessages) {
     );
 
     // Model and Message for testing
-    $model = chatbot_chatgpt_resolve_openai_chat_model();
+    $model = esc_attr(get_option('chatbot_chatgpt_model_choice', 'gpt-3.5-turbo'));
+    // FIXME - For now switch gpt-4-turbo back to gpt-4-1106-preview
 
     $learningMessages_string = implode("\n", $learningMessages);
     $learningMessages = "Translate the global variables into " . $language_code . ":\n\n" . $learningMessages_string;
+    // DIAG - Log the message
+    // back_trace( 'NOTICE', '$learningMessages ' . $learningMessages);
 
     $body = array(
         'model' => $model,
+        'max_tokens' => 1000,
+        'temperature' => 0.5,
         'messages' => array(
             array('role' => 'system', 'content' => 'You are a master translator whose job it is to translate the phrases sent to you.  The language code will be provided in the format of [language code]_[COUNTRY CODE], where the language code is a two-letter code based on the ISO 639-1 standard.  Return only the translated phrases without the English.'),
             array('role' => 'user', 'content' => $learningMessages)
         ),
     );
-    if ( ! chatbot_openai_doesnt_support_temperature( $model ) ) {
-        $body['temperature'] = 0.5;
-    }
-    if ( chatbot_openai_requires_max_completion_tokens( $model ) ) {
-        $body['max_completion_tokens'] = 1000;
-    } else {
-        $body['max_tokens'] = 1000;
-    }
 
     $args = array(
         'headers' => $headers,
@@ -178,12 +189,18 @@ function localize_global_learningMessages($language_code, $learningMessages) {
     );
 
     $response = wp_remote_post($api_url, $args);
+    // DIAG - Log the response
+    // back_trace( 'NOTICE', 'localize_global_variables - $response: ' . print_r($response, true));
 
     if (is_wp_error($response)) {
+        // DIAG - Log the error message
+        // back_trace( 'NOTICE', '$response->get_error_message(): ' . $response->get_error_message());
         return 'WP_Error: ' . $response->get_error_message() . '. Please check Settings for a valid API key or your OpenAI account for additional information.';
     }
 
     $response_body = json_decode(wp_remote_retrieve_body($response), true);
+    // DIAG - Log the response body
+    // back_trace( 'NOTICE', print_r($response_body, true));
 
     // Convert the translated string back to an array
     if (!empty($response_body['choices'][0]['message']['content'])) {
@@ -223,6 +240,11 @@ function get_localized_errorResponses($language_code, $errorResponses) {
 // Use ChatGPT to translate global variables - Ver 1.7.2
 function localize_global_errorResponses($language_code, $errorResponses) {
 
+    // DIAG - Log the language code
+    // back_trace( 'NOTICE', '$language_code: ' . $language_code);
+    // DIAG - Log the message
+    // back_trace( 'NOTICE', '$errorResponses: ' . print_r($errorResponses, true));
+
     $errorResponsesTemp = $errorResponses;
 
     // Get the API key
@@ -245,26 +267,22 @@ function localize_global_errorResponses($language_code, $errorResponses) {
     );
 
     // Model and Message for testing
-    $model = chatbot_chatgpt_resolve_openai_chat_model();
+    $model = esc_attr(get_option('chatbot_chatgpt_model_choice', 'gpt-3.5-turbo'));
 
     $errorResponses_string = implode("\n", $errorResponses);
     $errorResponses = "Translate the global variables into " . $language_code . ":\n\n" . $errorResponses_string;
+    // DIAG - Log the message
+    // back_trace( 'NOTICE', '$errorResponses ' . $errorResponses);
 
     $body = array(
         'model' => $model,
+        'max_tokens' => 1000,
+        'temperature' => 0.5,
         'messages' => array(
             array('role' => 'system', 'content' => 'You are a master translator whose job it is to translate the phrases sent to you.  The language code will be provided in the format of [language code]_[COUNTRY CODE], where the language code is a two-letter code based on the ISO 639-1 standard.  Return only the translated phrases without the English.'),
             array('role' => 'user', 'content' => $errorResponses)
         ),
     );
-    if ( ! chatbot_openai_doesnt_support_temperature( $model ) ) {
-        $body['temperature'] = 0.5;
-    }
-    if ( chatbot_openai_requires_max_completion_tokens( $model ) ) {
-        $body['max_completion_tokens'] = 1000;
-    } else {
-        $body['max_tokens'] = 1000;
-    }
 
     $args = array(
         'headers' => $headers,
@@ -275,12 +293,18 @@ function localize_global_errorResponses($language_code, $errorResponses) {
     );
 
     $response = wp_remote_post($api_url, $args);
+    // DIAG - Log the response
+    // back_trace( 'NOTICE', 'localize_global_variables - $response: ' . print_r($response, true));
 
     if (is_wp_error($response)) {
+        // DIAG - Log the error message
+        // back_trace( 'NOTICE', '$response->get_error_message(): ' . $response->get_error_message());
         return 'WP_Error: ' . $response->get_error_message() . '. Please check Settings for a valid API key or your OpenAI account for additional information.';
     }
 
     $response_body = json_decode(wp_remote_retrieve_body($response), true);
+    // DIAG - Log the response body
+    // back_trace( 'NOTICE', print_r($response_body, true));
 
     // Convert the translated string back to an array
     if (!empty($response_body['choices'][0]['message']['content'])) {

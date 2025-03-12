@@ -45,7 +45,6 @@ function chatbot_nvidia_api_key_callback($args) {
 function chatbot_nvidia_api_model_chat_settings_section_callback($args) {
     ?>
     <p>Configure the settings for the plugin when using chat models. Depending on the NVIDIA model you choose, the maximum tokens may be as high as 4097. The default is 150. For more information about the maximum tokens parameter, please see <a href="https://docs.api.nvidia.com/nim/reference/models-1" target="_blank">https://docs.api.nvidia.com/nim/reference/models-1</a>. Enter a conversation context to help the model understand the conversation. See the default for ideas. Some example shortcodes include:</p>
-    <p><b>NOTE:</b> Enter your API key (above), click <code>Save Settings</code> at the bottom of this page, in order to retrieve the full list of available models.</p>
     <ul style="list-style-type: disc; list-style-position: inside; padding-left: 1em;">
         <li><code>&#91;chatbot&#93;</code> - Default chat model, style is floating</li>
         <li><code>&#91;chatbot style="floating" model="nvidia/llama-3.1-nemotron-51b-instruct"&#93;</code> - Style is floating, specific model</li>
@@ -93,8 +92,8 @@ function chatbot_nvidia_chat_model_choice_callback($args) {
 
 // Max Tokens choice - Ver 2.1.8
 function chatgpt_nvidia_max_tokens_setting_callback($args) {
-    // Get the saved chatbot_nvidia_max_tokens_setting or default to 1000
-    $max_tokens = esc_attr(get_option('chatbot_nvidia_max_tokens_setting', '1000'));
+    // Get the saved chatbot_nvidia_max_tokens_setting or default to 500
+    $max_tokens = esc_attr(get_option('chatbot_nvidia_max_tokens_setting', '500'));
     // Allow for a range of tokens between 100 and 10000 in 100-step increments - Ver 2.0.4
     ?>
     <select id="chatbot_nvidia_max_tokens_setting" name="chatbot_nvidia_max_tokens_setting">
@@ -132,7 +131,7 @@ function chatbot_nvidia_temperature_callback($args) {
     <select id="chatbot_nvidia_temperature" name="chatbot_nvidia_temperature">
         <?php
         for ($i = 0.01; $i <= 2.01; $i += 0.01) {
-            echo '<option value="' . esc_attr( $i ) . '" ' . selected($temperature, (string)$i) . '>' . esc_html( $i ) . '</option>';
+            echo '<option value="' . $i . '" ' . selected($temperature, (string)$i) . '>' . esc_html($i) . '</option>';
         }
         ?>
     </select>
@@ -146,7 +145,7 @@ function chatbot_nvidia_top_p_callback($args) {
     <select id="chatbot_nvidia_top_p" name="chatbot_nvidia_top_p">
         <?php
         for ($i = 0.01; $i <= 1.01; $i += 0.01) {
-            echo '<option value="' . esc_attr( $i ) . '" ' . selected($top_p, (string)$i) . '>' . esc_html( $i ) . '</option>';
+            echo '<option value="' . $i . '" ' . selected($top_p, (string)$i) . '>' . esc_html($i) . '</option>';
         }
         ?>
     </select>
@@ -198,51 +197,12 @@ function chatbot_nvidia_api_settings_init() {
     );
 
     // API/NVIDIA settings tab - Ver 2.1.8
-    register_setting(
-        'chatbot_nvidia_api_model',
-        'chatbot_nvidia_api_enabled',
-        array(
-            'type'              => 'string',
-            'sanitize_callback' => 'sanitize_text_field',
-            'default'           => 'Yes',
-        )
-    );
+    register_setting('chatbot_nvidia_api_model', 'chatbot_nvidia_api_enabled');
     register_setting('chatbot_nvidia_api_model', 'chatbot_nvidia_api_key', 'chatbot_chatgpt_sanitize_api_key');
-    register_setting(
-        'chatbot_nvidia_api_model',
-        'chatbot_nvidia_max_tokens_setting',
-        array(
-            'type'              => 'integer',
-            'sanitize_callback' => 'absint',
-            'default'           => 1000,
-        )
-    );
-    register_setting(
-        'chatbot_nvidia_api_model',
-        'chatbot_nvidia_conversation_context',
-        array(
-            'type'              => 'string',
-            'sanitize_callback' => 'sanitize_textarea_field',
-        )
-    );
-    register_setting(
-        'chatbot_nvidia_api_model',
-        'chatbot_nvidia_temperature',
-        array(
-            'type'              => 'number',
-            'sanitize_callback' => 'floatval',
-            'default'           => 0.5,
-        )
-    );
-    register_setting(
-        'chatbot_nvidia_api_model',
-        'chatbot_nvidia_top_p',
-        array(
-            'type'              => 'number',
-            'sanitize_callback' => 'floatval',
-            'default'           => 1.00,
-        )
-    );
+    register_setting('chatbot_nvidia_api_model', 'chatbot_nvidia_max_tokens_setting'); // Max Tokens setting options
+    register_setting('chatbot_nvidia_api_model', 'chatbot_nvidia_conversation_context'); // Conversation Context
+    register_setting('chatbot_nvidia_api_model', 'chatbot_nvidia_temperature'); // Temperature
+    register_setting('chatbot_nvidia_api_model', 'chatbot_nvidia_top_p'); // Top P
 
     add_settings_section(
         'chatbot_nvidia_api_model_general_section',
@@ -328,23 +288,8 @@ function chatbot_nvidia_api_settings_init() {
     );
 
     // Advanced Model Settings - Ver 1.9.5
-    register_setting(
-        'chatbot_nvidia_api_model',
-        'chatbot_nvidia_base_url',
-        array(
-            'type'              => 'string',
-            'sanitize_callback' => 'chatbot_chatgpt_sanitize_nvidia_base_url',
-        )
-    );
-    register_setting(
-        'chatbot_nvidia_api_model',
-        'chatbot_nvidia_timeout_setting',
-        array(
-            'type'              => 'integer',
-            'sanitize_callback' => 'absint',
-            'default'           => 240,
-        )
-    );
+    register_setting('chatbot_nvidia_api_model', 'chatbot_nvidia_base_url'); // Ver 1.8.1
+    register_setting('chatbot_nvidia_api_model', 'chatbot_nvidia_timeout_setting'); // Ver 1.8.8
 
     add_settings_section(
         'chatbot_nvidia_api_model_advanced_section',

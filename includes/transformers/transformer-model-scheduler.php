@@ -1,6 +1,6 @@
 <?php
 /**
- * Kognetiks Chatbot - Transformer Model - Scheduler - Ver 2.2.1
+ * Kognetiks Chatbot for WordPress - Transformer Model - Scheduler - Ver 2.2.1
  *
  * This is the file that schedules the building of the Transformer Model.
  * Scheduling can be set to now, daily, weekly, etc.
@@ -16,6 +16,9 @@ if ( ! defined( 'WPINC' ) ) {
 
 // Handle long-running scripts with a scheduled event function
 function chatbot_transformer_model_scheduler() {
+
+    // DIAG - Diagnostics
+    // back_trace( 'NOTICE', 'chatbot_transformer_model_scheduler - start');
 
     // Retrieve the schedule setting
     $chatbot_transformer_model_build_schedule = esc_attr(get_option('chatbot_transformer_model_build_schedule', 'Disable'));
@@ -40,9 +43,13 @@ function chatbot_transformer_model_scheduler() {
     // Reset the cache file if offset is 0
     if (in_array($chatbot_transformer_model_build_schedule, ['Now', 'Hourly', 'Twice Daily', 'Daily', 'Weekly'])) {
 
+        // DIAG - Diagnostics
+        // back_trace( 'NOTICE', 'Scheduler started');
+
         // Update the status as 'In Process'
         update_option('chatbot_transformer_model_build_status', 'In Process');
 
+        // DIAG - Diagnostics
         prod_trace( 'NOTICE', 'chatbot_transformer_model_build_status: ' . $chatbot_transformer_model_build_status);
 
         // Reset the cache fil
@@ -59,11 +66,17 @@ function chatbot_transformer_model_scheduler() {
 
     }
 
+    // DIAG - Diagnostics
+    // back_trace( 'NOTICE', 'chatbot_transformer_model_scheduler - end');
+
 }
 add_action('chatbot_transformer_model_scheduler_hook', 'chatbot_transformer_model_scheduler');
 
 // Reset the cache files and offset
 function transformer_model_sentential_context_reset_cache() {
+
+    // DIAG - Diagnostics
+    // back_trace( 'NOTICE', 'transformer_model_sentential_context_reset_cache - start');
 
     // Log reset activity
     prod_trace( 'NOTICE', 'Transformer Model Content Cache Reset');
@@ -72,9 +85,27 @@ function transformer_model_sentential_context_reset_cache() {
     update_option('chatbot_transformer_model_offset', 0);
     update_option('chatbot_transformer_model_content_items_processed', 0);
 
-    chatbot_chatgpt_beta_engine_purge( 'sentential' );
-    chatbot_chatgpt_beta_engine_mark_building( 'sentential' );
-    // Job owner is stored by GFI begin for later scan/commit requests.
+    // Cache folder path
+    $cacheDir = __DIR__ . '/sentential_embeddings_cache/';
+
+    // Check if the directory exists
+    if (is_dir($cacheDir)) {
+        // Open directory and delete all files inside
+        $files = glob($cacheDir . '*.php'); // Get all PHP files in the directory
+        foreach ($files as $file) {
+            if (is_file($file)) {
+                unlink($file); // Delete the file
+                // back_trace( 'NOTICE', "Deleted cache file: $file");
+            }
+        }
+        // Optionally, delete the folder itself if required
+        // rmdir($cacheDir); // Uncomment if you want to remove the folder
+    } else {
+        // back_trace( 'NOTICE', "Cache directory not found: $cacheDir");
+    }
+
+    // DIAG - Diagnostics
+    // back_trace( 'NOTICE', 'transformer_model_sentential_context_reset_cache - end');
 
 }
 
@@ -82,25 +113,19 @@ function transformer_model_sentential_context_reset_cache() {
 // Check if the Transformer Model needs to be built or updated
 function chatbot_transformer_model_scan() {
 
+    // DIAG - Diagnostics
+    // back_trace( 'NOTICE', 'chatbot_transformer_model_scan - start');
+
     // Retrieve current state
     $offset = intval(get_option('chatbot_transformer_model_offset', 0));
     $batchSize = intval(get_option('chatbot_transform_model_batch_size', 50));
     $corpus = transformer_model_sentential_context_fetch_content($offset, $batchSize);
 
-    if ( (int) $corpus['raw'] === 0 ) {
-        $generation = (int) get_option( chatbot_chatgpt_beta_engine_build_generation_key( 'sentential' ), 0 );
-        $owner      = function_exists( 'chatbot_chatgpt_gfi_job_owner' ) ? chatbot_chatgpt_gfi_job_owner( 'sentential' ) : '';
-        if ( $owner !== '' && function_exists( 'chatbot_chatgpt_gfi_remember_owner' ) ) {
-            chatbot_chatgpt_gfi_remember_owner( 'sentential', $owner );
-        }
-        if ( chatbot_chatgpt_beta_engine_commit( 'sentential', $generation, $owner ) ) {
-            update_option('chatbot_transformer_model_build_status', 'Completed');
-            update_option('chatbot_transformer_model_build_schedule', 'Completed');
-            update_option('chatbot_transformer_model_last_updated', current_time('mysql'));
-            prod_trace( 'NOTICE', 'chatbot_transformer_model_build_schedule: Completed');
-        } else {
-            update_option('chatbot_transformer_model_build_status', 'Invalidated');
-        }
+    if (empty($corpus)) {
+        update_option('chatbot_transformer_model_build_status', 'Completed');
+        update_option('chatbot_transformer_model_build_schedule', 'Completed');
+        update_option('chatbot_transformer_model_last_updated', current_time('mysql'));
+        prod_trace( 'NOTICE', 'chatbot_transformer_model_build_schedule: Completed');
         return;
     }
 
@@ -108,17 +133,19 @@ function chatbot_transformer_model_scan() {
     $windowSize = intval(esc_attr(get_option('chatbot_transformer_model_word_content_window_size', 3)));
 
     // Build embeddings with the updated logic
-    if ( ! empty( $corpus['items'] ) ) {
-        transformer_model_sentential_context_cache_embeddings($corpus['items'], $windowSize);
-    }
+    transformer_model_sentential_context_cache_embeddings($corpus, $windowSize);
 
-    // Advance by the SQL page size so filtered rows cannot stall or skip the rest of the corpus.
-    update_option('chatbot_transformer_model_offset', $offset + (int) $corpus['raw']);
+    // Update the offset
+    $processedItems = count($corpus);
+    update_option('chatbot_transformer_model_offset', $offset + $processedItems);
 
-    prod_trace( 'NOTICE', 'Processed ' . count( $corpus['items'] ) . ' eligible items starting at offset ' . $offset );
+    prod_trace( 'NOTICE', "Processed $processedItems items starting at offset $offset");
 
     // Schedule the next batch if needed
     wp_schedule_single_event(time() + 10, 'chatbot_transformer_model_scan_hook');
+
+    // DIAG - Diagnostics
+    // back_trace( 'NOTICE', 'chatbot_transformer_model_scan - end');
 
 }
 add_action('chatbot_transformer_model_scan_hook', 'chatbot_transformer_model_scan');
@@ -126,73 +153,46 @@ add_action('chatbot_transformer_model_scan_hook', 'chatbot_transformer_model_sca
 // Fetch WordPress content
 function transformer_model_sentential_context_fetch_content($offset, $batchSize) {
 
+    // DIAG - Diagnostics
+    // back_trace( 'NOTICE', 'transformer_model_sentential_context_fetch_content - start');
+
     global $wpdb;
 
     $results = $wpdb->get_results(
         $wpdb->prepare(
-            "SELECT ID, post_content, post_type, post_status FROM {$wpdb->posts} WHERE " . chatbot_chatgpt_knowledge_post_sql_clause() . " AND (post_type = %s OR post_type = %s) LIMIT %d, %d",
-            'post', 'page', $offset, $batchSize
+            "SELECT ID, post_content FROM {$wpdb->posts} WHERE post_status = %s AND (post_type = %s OR post_type = %s) LIMIT %d, %d",
+            'publish', 'post', 'page', $offset, $batchSize
         ),
         ARRAY_A
     );
 
     if (empty($results)) {
-        return array(
-            'items' => array(),
-            'raw'   => 0,
-        );
+        update_option('chatbot_transformer_model_offset', 0);
+        // back_trace( 'NOTICE', 'No more posts to process.');
+        return [];
+    } else {
+        // Schedule the next batch
+        wp_schedule_single_event(time() + 10, 'chatbot_transformer_model_scan_hook');
     }
 
-    $eligible = array();
-    foreach ( $results as $row ) {
-        $post_id = isset( $row['ID'] ) ? (int) $row['ID'] : 0;
-        if ( $post_id <= 0 || ! chatbot_chatgpt_is_post_eligible_for_knowledge( $post_id ) ) {
-            continue;
-        }
-        $row['post_content'] = chatbot_chatgpt_post_content_for_knowledge( $post_id );
-        if ( $row['post_content'] === '' ) {
-            continue;
-        }
-        $eligible[] = $row;
-    }
+    // DIAG - Diagnostics
+    // back_trace( 'NOTICE', 'transformer_model_sentential_context_fetch_content - end');
 
-    return array(
-        'items' => $eligible,
-        'raw'   => count( $results ),
-    );
+    return $results;
 
 }
 
 // Cache embeddings for the fetched content
 function transformer_model_sentential_context_cache_embeddings($corpus, $windowSize = 3) {
 
-    $owner = function_exists( 'chatbot_chatgpt_gfi_job_owner' ) ? chatbot_chatgpt_gfi_job_owner( 'sentential' ) : '';
-    if ( $owner === '' && function_exists( 'chatbot_chatgpt_gfi_session_owner' ) ) {
-        $owner = chatbot_chatgpt_gfi_session_owner( 'sentential' );
-    }
-    if ( $owner === '' || ( function_exists( 'chatbot_chatgpt_gfi_builder_may_mutate' ) && ! chatbot_chatgpt_gfi_builder_may_mutate( 'sentential', $owner ) ) ) {
-        return;
-    }
-    if ( function_exists( 'chatbot_chatgpt_gfi_remember_owner' ) ) {
-        chatbot_chatgpt_gfi_remember_owner( 'sentential', $owner );
-    }
-    if ( function_exists( 'chatbot_chatgpt_gfi_touch' ) ) {
-        chatbot_chatgpt_gfi_touch( 'sentential', $owner );
-    }
-    $cacheDir = chatbot_chatgpt_beta_engine_cache_directory( 'sentential' );
-    if ( $cacheDir === '' ) {
-        return;
-    }
-    $cacheDir = rtrim( $cacheDir, '/\\' ) . '/';
+    // DIAG - Diagnostics
+    // back_trace( 'NOTICE', 'transformer_model_sentential_context_cache_embeddings - start');
+
+    $cacheDir = __DIR__ . '/sentential_embeddings_cache/';
 
     // Ensure the cache directory exists
-    if (!create_directory_and_index_file($cacheDir)) {
-        return;
-    }
-
-    $generation = (int) get_option( chatbot_chatgpt_beta_engine_build_generation_key( 'sentential' ), 0 );
-    if ( ! chatbot_chatgpt_beta_engine_build_is_current( 'sentential', $generation, $owner ) ) {
-        return;
+    if (!is_dir($cacheDir)) {
+        mkdir($cacheDir, 0755, true);
     }
 
     $cacheUpdates = []; // To group updates by file
@@ -200,7 +200,7 @@ function transformer_model_sentential_context_cache_embeddings($corpus, $windowS
     // Process the content to build embeddings
     foreach ($corpus as $row) {
 
-        $postContent = wp_strip_all_tags(strip_shortcodes(html_entity_decode($row['post_content'], ENT_QUOTES | ENT_HTML5)));
+        $postContent = strip_tags(html_entity_decode($row['post_content'], ENT_QUOTES | ENT_HTML5));
         $postEmbeddings = transformer_model_sentential_context_build_cooccurrence_matrix($postContent, $windowSize);
 
         // Group embeddings by their cache file
@@ -250,20 +250,8 @@ function transformer_model_sentential_context_cache_embeddings($corpus, $windowS
 
         // Load existing cache if it exists
         $existingEmbeddings = [];
-        $generation = (int) get_option( chatbot_chatgpt_beta_engine_build_generation_key( 'sentential' ), 0 );
-        $can_merge = chatbot_chatgpt_beta_engine_build_is_current( 'sentential', $generation, $owner )
-            && ( chatbot_chatgpt_beta_engine_state( 'sentential' ) === 'building' || chatbot_chatgpt_beta_engine_stamp_matches( 'sentential' ) );
-        if ( $can_merge && file_exists($cacheFile)) {
-            if ( chatbot_chatgpt_beta_engine_state( 'sentential' ) === 'building' ) {
-                $existingEmbeddings = chatbot_chatgpt_gfi_include_builder_literal( $cacheFile );
-            } elseif ( function_exists( 'chatbot_chatgpt_gfi_include_trusted' ) ) {
-                $existingEmbeddings = chatbot_chatgpt_gfi_include_trusted( 'sentential', $cacheFile );
-                if ( ! is_array( $existingEmbeddings ) ) {
-                    return;
-                }
-            } else {
-                return;
-            }
+        if (file_exists($cacheFile)) {
+            $existingEmbeddings = include $cacheFile;
         }
 
         // Merge updates with existing embeddings
@@ -278,22 +266,11 @@ function transformer_model_sentential_context_cache_embeddings($corpus, $windowS
             }
         }
 
-        // Stale workers that lost build ownership must not rewrite sealed letter files.
-        if ( function_exists( 'chatbot_chatgpt_gfi_builder_may_mutate' ) && ! chatbot_chatgpt_gfi_builder_may_mutate( 'sentential', $owner ) ) {
-            return;
-        }
-
-        // Write the updated cache file with a direct-access ABSPATH guard.
-        if ( function_exists( 'chatbot_chatgpt_gfi_literal_cache_php' ) ) {
-            $cache_php = chatbot_chatgpt_gfi_literal_cache_php( $existingEmbeddings );
-        } else {
-            $cache_php = "<?php\n\nif ( ! defined( 'ABSPATH' ) ) {\n    http_response_code( 403 );\n    exit;\n}\n\nreturn " . var_export( $existingEmbeddings, true ) . ';';
-        }
-        file_put_contents( $cacheFile, $cache_php );
-        chatbot_chatgpt_beta_apply_cache_permissions( $cacheDir );
-        chatbot_chatgpt_beta_apply_cache_permissions( $cacheFile );
+        // Write the updated cache file
+        file_put_contents($cacheFile, '<?php return ' . var_export($existingEmbeddings, true) . ';');
     }
 
+    // back_trace( 'NOTICE', 'transformer_model_sentential_context_cache_embeddings - end');
 
 }
 

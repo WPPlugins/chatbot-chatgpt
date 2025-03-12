@@ -27,118 +27,19 @@ function chatbot_azure_assistant_settings_init() {
 
     // Settings Custom GPTs tab - Ver 2.2.6
     // register_setting('chatbot_azure_custom_gpts', 'chatbot_azure_use_custom_gpt_assistant_id'); // Ver 2.2.6
-    register_setting(
-        'chatbot_azure_custom_gpts',
-        'chatbot_azure_allow_file_uploads',
-        array(
-            'type'              => 'string',
-            'sanitize_callback' => 'chatbot_chatgpt_sanitize_yes_no',
-            'default'           => 'No',
-        )
-    );
-    register_setting(
-        'chatbot_azure_custom_gpts',
-        'chatbot_azure_display_custom_gpt_assistant_name',
-        array(
-            'type'              => 'string',
-            'sanitize_callback' => 'chatbot_chatgpt_sanitize_yes_no',
-            'default'           => 'Yes',
-        )
-    );
-    register_setting(
-        'chatbot_azure_custom_gpts',
-        'assistant_id',
-        array(
-            'type'              => 'string',
-            'sanitize_callback' => 'sanitize_text_field',
-        )
-    );
-    register_setting(
-        'chatbot_azure_custom_gpts',
-        'chatbot_azure_assistant_instructions',
-        array(
-            'type'              => 'string',
-            'sanitize_callback' => 'sanitize_textarea_field',
-        )
-    );
-    register_setting(
-        'chatbot_azure_custom_gpts',
-        'chatbot_azure_assistant_id_alternate',
-        array(
-            'type'              => 'string',
-            'sanitize_callback' => 'sanitize_text_field',
-        )
-    );
-    register_setting(
-        'chatbot_azure_custom_gpts',
-        'chatbot_azure_assistant_instructions_alternate',
-        array(
-            'type'              => 'string',
-            'sanitize_callback' => 'sanitize_textarea_field',
-        )
-    );
-    register_setting(
-        'chatbot_azure_custom_gpts',
-        'chatbot_azure_assistant_beta_version',
-        array(
-            'type'              => 'string',
-            'sanitize_callback' => 'sanitize_text_field',
-            'default'           => 'v2',
-        )
-    );
-    register_setting(
-        'chatbot_azure_custom_gpts',
-        'chatbot_azure_thread_retention_period',
-        array(
-            'type'              => 'integer',
-            'sanitize_callback' => 'absint',
-            'default'           => 36,
-        )
-    );
-    register_setting(
-        'chatbot_azure_custom_gpts',
-        'chatbot_azure_max_prompt_tokens',
-        array(
-            'type'              => 'integer',
-            'sanitize_callback' => 'absint',
-            'default'           => 20000,
-        )
-    );
-    register_setting(
-        'chatbot_azure_custom_gpts',
-        'chatbot_azure_max_completion_tokens',
-        array(
-            'type'              => 'integer',
-            'sanitize_callback' => 'absint',
-            'default'           => 20000,
-        )
-    );
-    register_setting(
-        'chatbot_azure_custom_gpts',
-        'chatbot_azure_enable_remote_widget',
-        array(
-            'type'              => 'string',
-            'sanitize_callback' => 'chatbot_chatgpt_sanitize_yes_no',
-            'default'           => 'No',
-        )
-    );
-    register_setting(
-        'chatbot_azure_custom_gpts',
-        'chatbot_azure_allowed_remote_domains',
-        array(
-            'type'              => 'string',
-            'sanitize_callback' => 'sanitize_textarea_field',
-        )
-    );
-    register_setting(
-        'chatbot_azure_custom_gpts',
-        'chatbot_azure_widget_logging',
-        array(
-            'type'              => 'string',
-            'sanitize_callback' => 'chatbot_chatgpt_sanitize_yes_no',
-            'default'           => 'No',
-        )
-    );
+    register_setting('chatbot_azure_custom_gpts', 'chatbot_azure_allow_file_uploads'); // Ver 2.2.6
+    register_setting('chatbot_azure_custom_gpts', 'chatbot_azure_display_custom_gpt_assistant_name'); // Ver 2.2.6
+    register_setting('chatbot_azure_custom_gpts', 'assistant_id'); // Ver 2.2.6
+    register_setting('chatbot_azure_custom_gpts', 'chatbot_azure_assistant_instructions'); // Ver 2.2.6
+    register_setting('chatbot_azure_custom_gpts', 'chatbot_azure_assistant_id_alternate'); // Alternate Assistant - Ver 2.2.6
+    register_setting('chatbot_azure_custom_gpts', 'chatbot_azure_assistant_instructions_alternate'); // Alternate Assistant - Ver 2.2.6
+    register_setting('chatbot_azure_custom_gpts', 'chatbot_azure_assistant_beta_version'); // Beta Assistant - Ver 2.2.6
+    register_setting('chatbot_azure_custom_gpts', 'chatbot_azure_thread_retention_period'); // Thread Retention Period - Ver 2.2.6
+    register_setting('chatbot_azure_custom_gpts', 'chatbot_azure_max_prompt_tokens'); // Max Prompt Tokens - Ver 2.2.6
+    register_setting('chatbot_azure_custom_gpts', 'chatbot_azure_max_completion_tokens'); // Max Response Tokens - Ver 2.2.6
+    register_setting('chatbot_azure_custom_gpts', 'chatbot_azure_enable_remote_widget'); // Enable Remote Widget - Ver 2.2.6
+    register_setting('chatbot_azure_custom_gpts', 'chatbot_azure_allowed_remote_domains'); // Allowed Remote Domains - Ver 2.2.6
+    register_setting('chatbot_azure_custom_gpts', 'chatbot_azure_widget_logging'); // Widget Logging - Ver 2.2.6
 
     // General Settings for Assistants
     add_settings_section(
@@ -301,7 +202,7 @@ add_action('admin_init', 'chatbot_azure_assistant_settings_init');
 // GPT Assistants settings section callback - Ver 2.2.6
 function chatbot_azure_assistant_settings_section_callback($args) {
     ?>
-    <p>Effortlessly manage your Azure OpenAI chatbot Assistants all in one place using the intuitive interface below.</p>
+    <p>Effortlessly manage you Azure chatbot Assistants all in one place using the intuitive interface below.</p>
     <p>You will no longer need to remember all the Assistant options, as they are all available here for you to view and edit.</p>
     <p>Tailor each Assistant to meet the unique needs of your audience, ensuring an engaging and personalized experience for all.</p>
     <p>If you have developed an Assistant in Azure, you will need the id of the assistant - it usually starts with "asst_".</p>
@@ -437,7 +338,7 @@ function chatbot_azure_thread_retention_period_callback($args) {
     <select id="chatbot_azure_thread_retention_period" name="chatbot_azure_thread_retention_period">
         <?php
         for ($i = 6; $i <= 720; $i += 6) {
-            echo '<option value="' . esc_attr( $i ) . '" ' . selected($chatbot_azure_thread_retention_period, (string)$i) . '>' . esc_html( $i ) . '</option>';
+            echo '<option value="' . $i . '" ' . selected($chatbot_azure_thread_retention_period, (string)$i) . '>' . esc_html($i) . '</option>';
         }
         ?>
     </select>
@@ -452,7 +353,7 @@ function chatbot_azure_max_prompt_tokens_callback($args) {
     <select id="chatbot_azure_max_prompt_tokens" name="chatbot_azure_max_prompt_tokens">
         <?php
         for ($i = 1000; $i <= 100000; $i += 1000) {
-            echo '<option value="' . esc_attr( $i ) . '" ' . selected($max_prompt_tokens, (string)$i) . '>' . esc_html( $i ) . '</option>';
+            echo '<option value="' . $i . '" ' . selected($max_prompt_tokens, (string)$i) . '>' . esc_html($i) . '</option>';
         }
         ?>
     </select>
@@ -467,7 +368,7 @@ function chatbot_azure_max_completion_tokens_callback($args) {
     <select id="chatbot_azure_max_completion_tokens" name="chatbot_azure_max_completion_tokens">
         <?php
         for ($i = 1000; $i <= 100000; $i += 1000) {
-            echo '<option value="' . esc_attr( $i ) . '" ' . selected($max_completion_tokens, (string)$i) . '>' . esc_html( $i ) . '</option>';
+            echo '<option value="' . $i . '" ' . selected($max_completion_tokens, (string)$i) . '>' . esc_html($i) . '</option>';
         }
     ?>
     </select>
@@ -477,8 +378,8 @@ function chatbot_azure_max_completion_tokens_callback($args) {
 // Remote Widget Settings section callback - Ver 2.2.6
 function chatbot_azure_remote_widget_settings_section_callback($args) {
     ?>
-    <p>Configure the Remote Widget settings to allow access from specific domains to specific assistants. Place each pair, separated with a comma, on its own line.</p>
-    <p>For example the Allowed Remote Domain might be <code>www.example.com,assistant-1</code>. Access requires the signed token shown below, not the HTTP Referer.</p>
+    <p>Configure the Remote Widget settings to allow access from specific domains to specific assistants. Please each pair, seperated with a comma, on their own line.</p>
+    <p>For example the Allowed Remote Domain might be <code>www.example.com,assistant-1</code>.</p>
     <p style="background-color: #e0f7fa; padding: 10px;"><b>For an explanation of the Remote Widget Settings and additional documentation please click <a href="?page=chatbot-chatgpt&tab=support&dir=assistants&file=remote-widget-settings.md">here</a>.</b></p>
     <?php
 }
@@ -496,14 +397,10 @@ function chatbot_azure_enable_remote_widget_callback($args) {
 
 // Allowed Remote Domains field callback - Ver 2.2.6
 function chatbot_azure_allowed_remote_domains_callback($args) {
-    $allowed_remote_domains = get_option('chatbot_azure_allowed_remote_domains', '');
-    $allowed_remote_domains = is_string( $allowed_remote_domains ) ? $allowed_remote_domains : '';
+    $allowed_remote_domains = esc_attr(get_option('chatbot_azure_allowed_remote_domains', ''));
     ?>
-    <textarea id="chatbot_azure_allowed_remote_domains" name="chatbot_azure_allowed_remote_domains" placeholder="Enter the allowed remote domains separated by a comma." rows="5" cols="50"><?php echo esc_textarea( $allowed_remote_domains ); ?></textarea>
+    <textarea id="chatbot_azure_allowed_remote_domains" name="chatbot_azure_allowed_remote_domains" placeholder="Enter the allowed remote domains separated by a comma." rows="5" cols="50"><?php echo esc_attr( $allowed_remote_domains ); ?></textarea>
     <?php
-    if ( function_exists( 'chatbot_chatgpt_render_remote_widget_embed_snippets' ) ) {
-        chatbot_chatgpt_render_remote_widget_embed_snippets( $allowed_remote_domains );
-    }
 }
 
 // Widget logging field callback - Ver 2.2.6

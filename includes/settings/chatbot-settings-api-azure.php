@@ -38,7 +38,6 @@ function chatbot_azure_api_chat_section_callback($args) {
 
     ?>
     <p>Configure the settings for the plugin when using chat models. Depending on the OpenAI model you choose, the maximum tokens may be as high as 4097. The default is 150. For more information about the maximum tokens parameter, please see <a href="https://learn.microsoft.com/en-us/azure/ai-services/openai/reference" target="_blank">https://learn.microsoft.com/en-us/azure/ai-services/openai/reference</a>. Enter a conversation context to help the model understand the conversation. See the default for ideas. Some example shortcodes include:</p>
-    <p><b>NOTE:</b> Enter your API key (above), click <code>Save Settings</code> at the bottom of this page, in order to retrieve the full list of available models.</p>
     <ul style="list-style-type: disc; list-style-position: inside; padding-left: 1em;">
         <li><code>&#91;chatbot&#93;</code> - Default chat model, style is floating</li>
         <li><code>&#91;chatbot style="floating" model="gpt-4o-2024-11-20"&#93;</code> - Style is floating, specific model</li>
@@ -122,6 +121,9 @@ function chatbot_azure_model_choice_callback($args) {
     // Fetch models from the API
     $models = chatbot_azure_get_models();
 
+    // DIAG - Ver 2.2.6
+    // back_trace( 'NOTICE', '$models: ' . print_r($models, true) );
+
     // Limit the models to chat models
     $models = array_filter($models, function($model) {
         return strpos($model['id'], 'gpt') !== false;
@@ -155,13 +157,13 @@ function chatbot_azure_model_choice_callback($args) {
 // Max Tokens choice - Ver 2.2.6
 function chatbot_azure_max_tokens_setting_callback($args) {
 
-    // Get the saved chatbot_azure_max_tokens_setting or default to 1000
-    $max_tokens = esc_attr(get_option('chatbot_azure_max_tokens_setting', '1000'));
-    // Allow for a range of tokens between 100 and 16384 in 100-step increments - Ver 2.2.6
+    // Get the saved chatbot_azure_max_tokens_setting or default to 500
+    $max_tokens = esc_attr(get_option('chatbot_azure_max_tokens_setting', '500'));
+    // Allow for a range of tokens between 100 and 10000 in 100-step increments - Ver 2.2.6
     ?>
     <select id="chatbot_azure_max_tokens_setting" name="chatbot_azure_max_tokens_setting">
         <?php
-        for ($i=100; $i<=16300; $i+=100) {
+        for ($i=100; $i<=10000; $i+=100) {
             echo '<option value="' . esc_attr($i) . '" ' . selected($max_tokens, (string)$i, false) . '>' . esc_html($i) . '</option>';
         }
         ?>
@@ -198,7 +200,7 @@ function chatbot_azure_temperature_callback($args) {
     <select id="chatbot_azure_temperature" name="chatbot_azure_temperature">
         <?php
         for ($i = 0.01; $i <= 2.01; $i += 0.01) {
-            echo '<option value="' . esc_attr( $i ) . '" ' . selected($temperature, (string)$i) . '>' . esc_html( $i ) . '</option>';
+            echo '<option value="' . $i . '" ' . selected($temperature, (string)$i) . '>' . esc_html($i) . '</option>';
         }
         ?>
     </select>
@@ -214,7 +216,7 @@ function chatbot_azure_top_p_callback($args) {
     <select id="chatbot_azure_top_p" name="chatbot_azure_top_p">
         <?php
         for ($i = 0.01; $i <= 1.01; $i += 0.01) {
-            echo '<option value="' . esc_attr( $i ) . '" ' . selected($top_p, (string)$i) . '>' . esc_html( $i ) . '</option>';
+            echo '<option value="' . $i . '" ' . selected($top_p, (string)$i) . '>' . esc_html($i) . '</option>';
         }
         ?>
     </select>
@@ -572,6 +574,9 @@ function chatbot_azure_whisper_response_format_callback($args) {
 // Register API settings
 function chatbot_azure_api_settings_init() {
 
+    // DIAG - Diagnostics
+    // back_trace( 'NOTICE', 'chatbot_azure_api_settings_init' );
+
     add_settings_section(
         'chatbot_azure_model_settings_section',
         'API/Azure OpenAI Settings',
@@ -598,47 +603,11 @@ function chatbot_azure_api_settings_init() {
     );
 
     // Advanced Model Settings - Ver 2.2.6
-    register_setting(
-        'chatbot_azure_api_model',
-        'chatbot_azure_base_url',
-        array(
-            'type'              => 'string',
-            'sanitize_callback' => 'chatbot_chatgpt_sanitize_azure_base_url',
-        )
-    );
-    register_setting(
-        'chatbot_azure_api_model',
-        'chatbot_azure_resource_name',
-        array(
-            'type'              => 'string',
-            'sanitize_callback' => 'sanitize_text_field',
-        )
-    );
-    register_setting(
-        'chatbot_azure_api_model',
-        'chatbot_azure_deployment_name',
-        array(
-            'type'              => 'string',
-            'sanitize_callback' => 'sanitize_text_field',
-        )
-    );
-    register_setting(
-        'chatbot_azure_api_model',
-        'chatbot_azure_api_version',
-        array(
-            'type'              => 'string',
-            'sanitize_callback' => 'sanitize_text_field',
-        )
-    );
-    register_setting(
-        'chatbot_azure_api_model',
-        'chatbot_azure_timeout_setting',
-        array(
-            'type'              => 'integer',
-            'sanitize_callback' => 'absint',
-            'default'           => 240,
-        )
-    );
+    register_setting('chatbot_azure_api_model', 'chatbot_azure_base_url'); // Ver 1.8.1
+    register_setting('chatbot_azure_api_model', 'chatbot_azure_resource_name'); // Ver 2.2.6
+    register_setting('chatbot_azure_api_model', 'chatbot_azure_deployment_name'); // Ver 2.2.6
+    register_setting('chatbot_azure_api_model', 'chatbot_azure_api_version'); // Ver 2.2.6
+    register_setting('chatbot_azure_api_model', 'chatbot_azure_timeout_setting'); // Ver 1.8.8
 
     add_settings_section(
         'chatbot_azure_api_advanced_section',
@@ -693,58 +662,12 @@ function chatbot_azure_api_settings_init() {
     );
 
     // Chat Options - Ver 2.2.6
-    register_setting(
-        'chatbot_azure_api_model',
-        'chatbot_azure_api_enabled',
-        array(
-            'type'              => 'string',
-            'sanitize_callback' => 'sanitize_text_field',
-            'default'           => 'Yes',
-        )
-    );
-    register_setting(
-        'chatbot_azure_api_model',
-        'chatbot_azure_model_choice',
-        array(
-            'type'              => 'string',
-            'sanitize_callback' => 'sanitize_text_field',
-        )
-    );
-    register_setting(
-        'chatbot_azure_api_model',
-        'chatbot_azure_max_tokens_setting',
-        array(
-            'type'              => 'integer',
-            'sanitize_callback' => 'absint',
-            'default'           => 1000,
-        )
-    );
-    register_setting(
-        'chatbot_azure_api_model',
-        'chatbot_azure_conversation_context',
-        array(
-            'type'              => 'string',
-            'sanitize_callback' => 'sanitize_textarea_field',
-        )
-    );
-    register_setting(
-        'chatbot_azure_api_model',
-        'chatbot_azure_temperature',
-        array(
-            'type'              => 'number',
-            'sanitize_callback' => 'floatval',
-            'default'           => 0.5,
-        )
-    );
-    register_setting(
-        'chatbot_azure_api_model',
-        'chatbot_azure_top_p',
-        array(
-            'type'              => 'number',
-            'sanitize_callback' => 'floatval',
-            'default'           => 1.00,
-        )
-    );
+    register_setting('chatbot_azure_api_model', 'chatbot_azure_api_enabled');
+    register_setting('chatbot_azure_api_model', 'chatbot_azure_model_choice');
+    register_setting('chatbot_azure_api_model', 'chatbot_azure_max_tokens_setting'); // Max Tokens setting options - Ver 2.2.6
+    register_setting('chatbot_azure_api_model', 'chatbot_azure_conversation_context'); // Conversation Context - Ver 2.2.6
+    register_setting('chatbot_azure_api_model', 'chatbot_azure_temperature'); // Temperature - Ver 2.2.6
+    register_setting('chatbot_azure_api_model', 'chatbot_azure_top_p'); // Top P - Ver 2.2.6
 
     add_settings_section(
         'chatbot_azure_api_chat_section',
@@ -798,38 +721,10 @@ function chatbot_azure_api_settings_init() {
     );
 
     // Voice Options - Ver 2.2.6
-    register_setting(
-        'chatbot_azure_api_model',
-        'chatbot_azure_voice_model_option',
-        array(
-            'type'              => 'string',
-            'sanitize_callback' => 'sanitize_text_field',
-        )
-    );
-    register_setting(
-        'chatbot_azure_api_model',
-        'chatbot_azure_voice_option',
-        array(
-            'type'              => 'string',
-            'sanitize_callback' => 'sanitize_text_field',
-        )
-    );
-    register_setting(
-        'chatbot_azure_api_model',
-        'chatbot_azure_audio_output_format',
-        array(
-            'type'              => 'string',
-            'sanitize_callback' => 'sanitize_text_field',
-        )
-    );
-    register_setting(
-        'chatbot_azure_api_model',
-        'chatbot_azure_read_aloud_option',
-        array(
-            'type'              => 'string',
-            'sanitize_callback' => 'sanitize_text_field',
-        )
-    );
+    register_setting('chatbot_azure_api_model', 'chatbot_azure_voice_model_option'); // Ver 2.2.6
+    register_setting('chatbot_azure_api_model', 'chatbot_azure_voice_option'); // Ver 2.2.6
+    register_setting('chatbot_azure_api_model', 'chatbot_azure_audio_output_format'); // Ver 2.2.6
+    register_setting('chatbot_azure_api_model', 'chatbot_azure_read_aloud_option'); // Ver 2.2.6
     
     // Voice Options - Ver 2.2.6
     add_settings_section(
@@ -876,55 +771,12 @@ function chatbot_azure_api_settings_init() {
     );
 
     // Image Options - Ver 2.2.6
-    register_setting(
-        'chatbot_azure_api_model',
-        'chatbot_azure_image_model_option',
-        array(
-            'type'              => 'string',
-            'sanitize_callback' => 'sanitize_text_field',
-        )
-    );
-    register_setting(
-        'chatbot_azure_api_model',
-        'chatbot_azure_image_output_format',
-        array(
-            'type'              => 'string',
-            'sanitize_callback' => 'sanitize_text_field',
-        )
-    );
-    register_setting(
-        'chatbot_azure_api_model',
-        'chatbot_azure_image_output_size',
-        array(
-            'type'              => 'string',
-            'sanitize_callback' => 'sanitize_text_field',
-        )
-    );
-    register_setting(
-        'chatbot_azure_api_model',
-        'chatbot_azure_image_output_quantity',
-        array(
-            'type'              => 'integer',
-            'sanitize_callback' => 'absint',
-            'default'           => 1,
-        )
-    );
-    register_setting(
-        'chatbot_azure_api_model',
-        'chatbot_azure_image_output_quality',
-        array(
-            'type'              => 'string',
-            'sanitize_callback' => 'sanitize_text_field',
-        )
-    );
-    register_setting(
-        'chatbot_azure_api_model',
-        'chatbot_azure_image_style_output',
-        array(
-            'type'              => 'string',
-            'sanitize_callback' => 'sanitize_text_field',
-        )
-    );
+    register_setting('chatbot_azure_api_model', 'chatbot_azure_image_model_option'); // Ver 2.2.6
+    register_setting('chatbot_azure_api_model', 'chatbot_azure_image_output_format'); // Ver 2.2.6
+    register_setting('chatbot_azure_api_model', 'chatbot_azure_image_output_size'); // Ver 2.2.6
+    register_setting('chatbot_azure_api_model', 'chatbot_azure_image_output_quantity'); // Ver 2.2.6
+    register_setting('chatbot_azure_api_model', 'chatbot_azure_image_output_quality'); // Ver 2.2.6
+    register_setting('chatbot_azure_api_model', 'chatbot_azure_image_style_output'); // Ver 2.2.6
 
     // Image Options - Ver 2.2.6
     add_settings_section(
@@ -983,23 +835,8 @@ function chatbot_azure_api_settings_init() {
     );
 
     // Whisper Options - Ver 2.2.6
-    register_setting(
-        'chatbot_azure_api_model',
-        'chatbot_azure_whisper_model_option',
-        array(
-            'type'              => 'string',
-            'sanitize_callback' => 'sanitize_text_field',
-        )
-    );
-    register_setting(
-        'chatbot_azure_api_model',
-        'chatbot_azure_whisper_response_format',
-        array(
-            'type'              => 'string',
-            'sanitize_callback' => 'sanitize_text_field',
-            'default'           => 'text',
-        )
-    );
+    register_setting('chatbot_azure_api_model', 'chatbot_azure_whisper_model_option');
+    register_setting('chatbot_azure_api_model', 'chatbot_azure_whisper_response_format');
 
     // Image Options - Ver 2.2.6
     add_settings_section(

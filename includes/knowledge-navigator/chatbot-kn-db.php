@@ -53,11 +53,11 @@ function dbKNStore() {
         return true;  // Table created successfully
     } else {
         // Log the error
-        prod_trace( 'ERROR', 'Failed to create table: ' . $table_name);
-        prod_trace( 'ERROR', 'SQL: ' . $sql);
+        error_log('Failed to create table: ' . $table_name);
+        error_log('SQL: ' . $sql);
         // Log the specific reason for the failure
         if($wpdb->last_error !== '') {
-            prod_trace( 'ERROR', 'Details: ' . $wpdb->last_error);
+            error_log('Error details: ' . $wpdb->last_error);
         }
         return false;  // Table creation failed
     }
@@ -100,11 +100,11 @@ function dbKNStoreTFIDF() {
         return true;  // Table created successfully
     } else {
         // Log the error
-        prod_trace( 'ERROR', 'Failed to create table: ' . $table_name);
-        prod_trace( 'ERROR', 'SQL: ' . $sql);
+        error_log('Failed to create table: ' . $table_name);
+        error_log('SQL: ' . $sql);
         // Log the specific reason for the failure
         if($wpdb->last_error !== '') {
-            prod_trace( 'ERROR', 'Details: ' . $wpdb->last_error);
+            error_log('Error details: ' . $wpdb->last_error);
         }
         return false;  // Table creation failed
     }
@@ -148,11 +148,11 @@ function dbKNStoreWordCount() {
         return true;  // Table created successfully
     } else {
         // Log the error
-        prod_trace( 'ERROR', 'Failed to create table: ' . $table_name);
-        prod_trace( 'ERROR', 'SQL: ' . $sql);
+        error_log('Failed to create table: ' . $table_name);
+        error_log('SQL: ' . $sql);
         // Log the specific reason for the failure
         if($wpdb->last_error !== '') {
-            prod_trace( 'ERROR', 'Details: ' . $wpdb->last_error);
+            error_log('Error details: ' . $wpdb->last_error);
         }
         return false;  // Table creation failed
         
@@ -208,12 +208,49 @@ function store_top_words() {
 
 }
 
-// Save the results to private plugin options. Public results files are removed.
+// Save the results to a file
 function output_results() {
+
+    global $chatbot_chatgpt_plugin_dir_path;
 
     global $topWords;
 
-    chatbot_chatgpt_kn_store_analysis_rows( $topWords );
+    // DIAG - Diagnostics - Ver 1.6.3
+    // back_trace( 'NOTICE', 'ENTER: output_results()');
+
+    // Generate the directory path
+    $results_dir_path = $chatbot_chatgpt_plugin_dir_path . 'results/';
+
+    // Ensure the directory exists or attempt to create it
+    if (!create_directory_and_index_file($results_dir_path)) {
+        // Error handling, e.g., log the error or handle the failure appropriately
+        // back_trace( 'ERROR', 'Failed to create directory.');
+        return;
+    }
+
+    // Define output files' paths
+    $results_csv_file = $results_dir_path . 'results.csv';
+    $results_json_file = $results_dir_path . 'results.json';
+
+    // Write CSV
+    try {
+        $f = new SplFileObject($results_csv_file, 'w');
+        $f->fputcsv(['Word', 'TF-IDF']);
+        foreach ($topWords as $word => $tfidf) {
+            $f->fputcsv([$word, $tfidf]);
+        }
+    } catch (RuntimeException $e) {
+        // back_trace( 'ERROR', 'Failed to open CSV file for writing: ' . $e->getMessage());
+    }
+
+    // Write JSON
+    try {
+        if (file_put_contents($results_json_file, json_encode($topWords)) === false) {
+            throw new Exception("Failed to write to JSON file.");
+        }
+    } catch (Exception $e) {
+        // back_trace( 'ERROR', $e->getMessage());
+    }
 
     return;
 }

@@ -18,14 +18,7 @@ if ( ! defined( 'WPINC' ) ) {
 function chatbot_chatgpt_support_settings_init() {
 
     // Support settings tab - Ver 1.3.0
-    register_setting(
-        'chatbot_chatgpt_support',
-        'chatgpt_support_key',
-        array(
-            'type'              => 'string',
-            'sanitize_callback' => 'sanitize_text_field',
-        )
-    );
+    register_setting('chatbot_chatgpt_support', 'chatgpt_support_key');
 
     add_settings_section(
         'chatbot_chatgpt_support_section',
@@ -113,9 +106,18 @@ function validateDocumentation($dir, $file) {
         }
     }
 
+    // Diagnostics
+    // back_trace( 'NOTICE', '$valid_directories: ' . print_r($valid_directories, true));
+    // back_trace( 'NOTICE', '$valid_files: ' . print_r($valid_files, true));
+
     if (!empty($valid_directories) && !empty($valid_files) && !empty($dir) && !empty($file)) {
         // If the $dir and $file are found in the list of $valid_directories and $valid_files, return true
         if (in_array($dir, $valid_directories) && in_array($file, $valid_files[$dir])) {
+
+            // DIAG - Diagnostics - Ver 2.0.2.1
+            // back_trace( 'NOTICE', 'validateDocumentation: $dir: '. $dir );
+            // back_trace( 'NOTICE', 'validateDocumentation: $file: '. $file );
+
             // Return true if the directory and file are valid
             return true;
 
@@ -159,6 +161,13 @@ function chatbot_chatgpt_support_section_callback() {
     } else {
         $docLocation = $chatbot_chatgpt_plugin_dir_path . 'documentation/' . 'overview.md';
     }
+
+    // DIAG - Diagnostics - Ver 2.0.2.1
+    // back_trace( 'NOTICE', '$docLocation: '. $docLocation );
+
+    // DIAG - Diagnostics - Ver 2.0.5
+    // error_reporting(E_ALL);
+    // ini_set('display_errors', 1);
   
     $parsedown = new Parsedown();
     $markdownContent = file_get_contents($docLocation);
@@ -182,6 +191,15 @@ function chatbot_chatgpt_support_section_callback() {
     // Add inline styling to <ul> and <li> tags
     $adjustedHtmlContent = str_replace('<ul>', '<ul style="list-style-type: disc; margin-left: 20px;">', $adjustedHtmlContent);
     $adjustedHtmlContent = str_replace('<li>', '<li style="margin-bottom: 10px;">', $adjustedHtmlContent);
+
+    // DIAG - Diagnostics - Ver 2.0.5
+    // $absolutePath = __DIR__ . '/debug_adjustedHtmlContent.html';
+    // $result = file_put_contents($absolutePath, $adjustedHtmlContent);
+    // if ($result === false) {
+    //     // back_trace(  "Failed to write to file: " . $absolutePath );
+    // } else {
+    //     // back_trace( 'NOTICE', "File written successfully to: " . $absolutePath );
+    // }
 
     echo wp_kses_post($adjustedHtmlContent);
 

@@ -45,8 +45,7 @@ function chatbot_local_api_key_callback($args) {
 function chatbot_local_api_model_chat_settings_section_callback($args) {
     ?>
     <p>Configure the settings for the plugin when using chat models. Depending on the Local model you choose, the maximum tokens may be as high as 4097. The default is 150. For more information about the maximum tokens parameter, please see <a href="https://jan.ai/docs" target="_blank">https://jan.ai/docs</a>. Enter a conversation context to help the model understand the conversation. See the default for ideas. Some example shortcodes include:</p>
-        <p><b>NOTE:</b> Enter your API key (above), click <code>Save Settings</code> at the bottom of this page, in order to retrieve the full list of available models.</p>
-        <p><strong>IMPORTANT</strong>: You can download and use any GGUF model from sources like <a href="https://huggingface.co/models?library=gguf&sort=downloads" target="_blank">Hugging Face</a>.  The plugin will work with any model that is compatible with the JAN.AI engine.</p>
+    <p><strong>IMPORTANT</strong>: You can download and use any GGUF model from sources like <a href="https://huggingface.co/models?library=gguf&sort=downloads" target="_blank">Hugging Face</a>.  The plugin will work with any model that is compatible with the JAN.AI engine.</p>
     <ul style="list-style-type: disc; list-style-position: inside; padding-left: 1em;">
         <li><code>&#91;chatbot&#93;</code> - Default chat model, style is floating</li>
         <li><code>&#91;chatbot style="floating" model="llama3.2-3b-instruct"&#93;</code> - Style is floating, specific model</li>
@@ -55,14 +54,19 @@ function chatbot_local_api_model_chat_settings_section_callback($args) {
     <?php
 }
 
-// Local Model Settings Callback - Ver 2.3.3
+// Local Model Settings Callback - Ver 2.2.6
 function chatbot_local_chat_model_choice_callback($args) {
 
     $model_choice = esc_attr(get_option('chatbot_local_model_choice', 'llama3.2-3b-instruct'));
     $local_api_enabled = esc_attr(get_option('chatbot_local_api_enabled', 'Yes'));
 
-    // Fetch models from the Jan.ai /v1/models endpoint
+    // Fetch models from the API
     $models = chatbot_local_get_models();
+
+    // Remove the models not owned by Local
+    // $models = array_filter($models, function($model) {
+    //     return $model['owned_by'] === 'anthropic';
+    // });
 
     // Check for errors
     if (is_string($models) && strpos($models, 'Error:') === 0) {
@@ -72,27 +76,16 @@ function chatbot_local_chat_model_choice_callback($args) {
         <select id="chatbot_chatgpt_model_choice" name="chatbot_chatgpt_model_choice">
             <option value="<?php echo esc_attr( 'llama3.2-3b-instruct' ); ?>" <?php selected( $model_choice, 'llama3.2-3b-instruct' ); ?>><?php echo esc_html( 'llama3.2-3b-instruct' ); ?></option>
         </select>
-        <p class="description" style="color: #d63638;">
-            <strong>Connection Error:</strong> Cannot connect to Jan.ai server. Using fallback model selection.
-        </p>
         <?php
     } else {
-        // Keep saved choice visible if it is not in the current API list
-        if (!empty($model_choice) && is_array($models) && !in_array($model_choice, $models, true)) {
-            array_unshift($models, $model_choice);
-        }
-
         // If models are fetched successfully, display them dynamically
         ?>
         <select id="chatbot_local_model_choice" name="chatbot_local_model_choice">
             <?php foreach ($models as $model): ?>
-                <option value="<?php echo esc_attr($model); ?>" <?php selected($model_choice, $model); ?>><?php echo esc_html($model); ?></option>
+                <option value="<?php echo esc_attr($model); ?>" <?php selected(esc_attr(get_option('chatbot_local_model_choice')), $model); ?>><?php echo esc_html($model); ?></option>
             <?php endforeach; ?>
+            ?>
         </select>
-        <p class="description">
-            Choose which model Jan.ai should use for chat requests. The list is loaded from your Jan.ai server; save changes to apply your selection.
-            The first chat with a newly selected model may take several minutes while Jan.ai loads it — increase <strong>Local timeout</strong> under Advanced if needed.
-        </p>
         <?php
     }
 
@@ -100,8 +93,8 @@ function chatbot_local_chat_model_choice_callback($args) {
 
 // Max Tokens choice - Ver 2.2.6
 function chatgpt_local_max_tokens_setting_callback($args) {
-    // Get the saved chatbot_local_max_tokens_setting or default to 1000
-    $max_tokens = esc_attr(get_option('chatbot_local_max_tokens_setting', '1000'));
+    // Get the saved chatbot_local_max_tokens_setting or default to 500
+    $max_tokens = esc_attr(get_option('chatbot_local_max_tokens_setting', '500'));
     // Allow for a range of tokens between 100 and 10000 in 100-step increments - Ver 2.2.6
     ?>
     <select id="chatbot_local_max_tokens_setting" name="chatbot_local_max_tokens_setting">
@@ -139,7 +132,7 @@ function chatbot_local_temperature_callback($args) {
     <select id="chatbot_local_temperature" name="chatbot_local_temperature">
         <?php
         for ($i = 0.01; $i <= 2.01; $i += 0.01) {
-            echo '<option value="' . esc_attr( $i ) . '" ' . selected($temperature, (string)$i) . '>' . esc_html( $i ) . '</option>';
+            echo '<option value="' . $i . '" ' . selected($temperature, (string)$i) . '>' . esc_html($i) . '</option>';
         }
         ?>
     </select>
@@ -153,7 +146,7 @@ function chatbot_local_top_p_callback($args) {
     <select id="chatbot_local_top_p" name="chatbot_local_top_p">
         <?php
         for ($i = 0.01; $i <= 1.01; $i += 0.01) {
-            echo '<option value="' . esc_attr( $i ) . '" ' . selected($top_p, (string)$i) . '>' . esc_html( $i ) . '</option>';
+            echo '<option value="' . $i . '" ' . selected($top_p, (string)$i) . '>' . esc_html($i) . '</option>';
         }
         ?>
     </select>
@@ -178,8 +171,8 @@ function chatbot_local_base_url_callback($args) {
 // Timeout Settings Callback
 function chatbot_local_timeout_setting_callback($args) {
 
-    // Get the saved chatbot_local_timeout value or default to 120 (Jan.ai can stall on large models)
-    $timeout = esc_attr(get_option('chatbot_local_timeout_setting', 120));
+    // Get the saved chatbot_local_timeout value or default to 240
+    $timeout = esc_attr(get_option('chatbot_local_timeout_setting', 240));
 
     // Allow for a range of tokens between 5 and 500 in 5-step increments - Ver 2.2.6
     ?>
@@ -190,43 +183,8 @@ function chatbot_local_timeout_setting_callback($args) {
         }
         ?>
     </select>
-    <p class="description">Seconds to wait for Jan.ai. Large models (e.g. 20B) often need 120–180. The chat UI caps this at 180 seconds so a stuck Jan.ai call does not leave the typing indicator running for many minutes.</p>
     <?php
 
-}
-
-/**
- * Sanitize Jan.ai cooldown (0–30 seconds).
- *
- * @param mixed $value Submitted value.
- * @return int
- */
-function chatbot_local_sanitize_jan_cooldown_setting($value) {
-
-    $value = intval($value);
-    if ($value < 0) {
-        return 0;
-    }
-    if ($value > 30) {
-        return 30;
-    }
-    return $value;
-}
-
-// Jan.ai cooldown between prompts - Ver 2.3.3+
-function chatbot_local_jan_cooldown_setting_callback($args) {
-
-    $cooldown = (int) get_option('chatbot_local_jan_cooldown_setting', 3);
-    ?>
-    <select id="chatbot_local_jan_cooldown_setting" name="chatbot_local_jan_cooldown_setting">
-        <?php for ($i = 0; $i <= 30; $i++) : ?>
-            <option value="<?php echo esc_attr($i); ?>" <?php selected($cooldown, $i, false); ?>><?php echo esc_html($i); ?></option>
-        <?php endfor; ?>
-    </select>
-    <p class="description">
-        Minimum seconds between chat prompts so Jan.ai can finish the previous reply. Use <code>0</code> for no delay (typical with Jan 8.0 and smaller models). Increase for very large local models if back-to-back messages stall or time out.
-    </p>
-    <?php
 }
 
 // Register API settings
@@ -240,51 +198,12 @@ function chatbot_local_api_settings_init() {
     );
 
     // API/Local settings tab - Ver 2.2.6
-    register_setting(
-        'chatbot_local_api_model',
-        'chatbot_local_api_enabled',
-        array(
-            'type'              => 'string',
-            'sanitize_callback' => 'sanitize_text_field',
-            'default'           => 'Yes',
-        )
-    );
+    register_setting('chatbot_local_api_model', 'chatbot_local_api_enabled');
     register_setting('chatbot_local_api_model', 'chatbot_local_api_key', 'chatbot_chatgpt_sanitize_api_key'); // API key
-    register_setting(
-        'chatbot_local_api_model',
-        'chatbot_local_max_tokens_setting',
-        array(
-            'type'              => 'integer',
-            'sanitize_callback' => 'absint',
-            'default'           => 1000,
-        )
-    );
-    register_setting(
-        'chatbot_local_api_model',
-        'chatbot_local_conversation_context',
-        array(
-            'type'              => 'string',
-            'sanitize_callback' => 'sanitize_textarea_field',
-        )
-    );
-    register_setting(
-        'chatbot_local_api_model',
-        'chatbot_local_temperature',
-        array(
-            'type'              => 'number',
-            'sanitize_callback' => 'floatval',
-            'default'           => 0.5,
-        )
-    );
-    register_setting(
-        'chatbot_local_api_model',
-        'chatbot_local_top_p',
-        array(
-            'type'              => 'number',
-            'sanitize_callback' => 'floatval',
-            'default'           => 1.00,
-        )
-    );
+    register_setting('chatbot_local_api_model', 'chatbot_local_max_tokens_setting'); // Max Tokens setting options
+    register_setting('chatbot_local_api_model', 'chatbot_local_conversation_context'); // Conversation Context
+    register_setting('chatbot_local_api_model', 'chatbot_local_temperature'); // Temperature
+    register_setting('chatbot_local_api_model', 'chatbot_local_top_p'); // Top P
 
     add_settings_section(
         'chatbot_local_api_model_general_section',
@@ -371,32 +290,8 @@ function chatbot_local_api_settings_init() {
     );
 
     // Advanced Model Settings - Ver 2.2.6
-    register_setting(
-        'chatbot_local_api_model',
-        'chatbot_local_base_url',
-        array(
-            'type'              => 'string',
-            'sanitize_callback' => 'chatbot_chatgpt_sanitize_local_base_url',
-        )
-    );
-    register_setting(
-        'chatbot_local_api_model',
-        'chatbot_local_timeout_setting',
-        array(
-            'type'              => 'integer',
-            'sanitize_callback' => 'absint',
-            'default'           => 240,
-        )
-    );
-    register_setting(
-        'chatbot_local_api_model',
-        'chatbot_local_jan_cooldown_setting',
-        array(
-            'type'              => 'integer',
-            'default'           => 3,
-            'sanitize_callback' => 'chatbot_local_sanitize_jan_cooldown_setting',
-        )
-    );
+    register_setting('chatbot_local_api_model', 'chatbot_local_base_url'); // Ver 2.2.6
+    register_setting('chatbot_local_api_model', 'chatbot_local_timeout_setting'); // Ver 2.2.6
 
     add_settings_section(
         'chatbot_local_api_model_advanced_section',
@@ -419,14 +314,6 @@ function chatbot_local_api_settings_init() {
         'chatbot_local_timeout_setting',
         'Timeout Setting (in seconds)',
         'chatbot_local_timeout_setting_callback',
-        'chatbot_local_api_model_advanced',
-        'chatbot_local_api_model_advanced_section'
-    );
-
-    add_settings_field(
-        'chatbot_local_jan_cooldown_setting',
-        'Cooldown (seconds)',
-        'chatbot_local_jan_cooldown_setting_callback',
         'chatbot_local_api_model_advanced',
         'chatbot_local_api_model_advanced_section'
     );

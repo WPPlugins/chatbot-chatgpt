@@ -13,8 +13,8 @@ if ( ! defined( 'WPINC' ) ) {
     die();
 }
 
-// Call the Transformer Model API
-function chatbot_chatgpt_call_transformer_model_api($message, $user_id = null, $page_id = null, $session_id = null, $assistant_id = null, $client_message_id = null) {
+// Call the Anthropic API
+function chatbot_chatgpt_call_transformer_model_api($message) {
 
     global $session_id;
     global $user_id;
@@ -31,76 +31,69 @@ function chatbot_chatgpt_call_transformer_model_api($message, $user_id = null, $
     
     global $errorResponses;
 
-    // DIAG - Diagnostics - Ver 2.4.5
-    // back_trace("NOTICE", "Starting Transformer Model API call");
-    // back_trace("NOTICE", "Message: " . $message);
-    // back_trace("NOTICE", "User ID: " . $user_id);
-    // back_trace("NOTICE", "Page ID: " . $page_id);
-    // back_trace("NOTICE", "Session ID: " . $session_id);
-    // back_trace("NOTICE", "Assistant ID: " . $assistant_id);
-    // back_trace("NOTICE", "Client Message ID: " . $client_message_id);
-
-    // Use client_message_id if provided, otherwise generate a unique message UUID for idempotency
-    $message_uuid = $client_message_id ? $client_message_id : wp_generate_uuid4();
-
-    // Lock the conversation BEFORE thread resolution to prevent empty-thread vs real-thread lock split
-    $conv_lock = 'chatgpt_conv_lock_' . wp_hash($assistant_id . '|' . $user_id . '|' . $page_id . '|' . $session_id);
-    $lock_timeout = 60; // 60 seconds timeout
-
-    // Check for duplicate message UUID in conversation log
-    $duplicate_key = 'chatgpt_message_uuid_' . $message_uuid;
-    if (get_transient($duplicate_key)) {
-        return "Error: Duplicate request detected. Please try again.";
-    }
-
-    // Lock check removed - main send function handles locking
-    set_transient($duplicate_key, true, 120); // 2 minutes to prevent duplicates - Ver 2.3.7
+    // DIAG - Diagnostics - Ver 2.2.0
+    // back_trace( 'NOTICE', 'chatbot_call_transformer_model_api()');
+    // back_trace( 'NOTICE', 'BEGIN $user_id: ' . $user_id);
+    // back_trace( 'NOTICE', 'BEGIN $page_id: ' . $page_id);
+    // back_trace( 'NOTICE', 'BEGIN $session_id: ' . $session_id);
+    // back_trace( 'NOTICE', 'BEGIN $thread_id: ' . $thread_id);
+    // back_trace( 'NOTICE', 'BEGIN $assistant_id: ' . $assistant_id);
 
     $model = esc_attr(get_option('chatbot_transformer_model_choice', 'sentential-context-model'));
-
-    // LCM often runs 30+ seconds (large corpus). Extend PHP max_execution_time before context build + retrieval.
-    // If admin-ajax still returns a generic Apache 500 HTML page after ~30s with no PHP fatal in logs, the web server
-    // is cutting the request (raise Apache TimeOut, e.g. MAMP: /Applications/MAMP/conf/apache/httpd.conf → TimeOut 300).
-    if ( $model === 'lexical-context-model' && function_exists( 'transformer_model_lexical_context_lcm_request_extend_time_limit' ) ) {
-        transformer_model_lexical_context_lcm_request_extend_time_limit();
-    }
-
+ 
     // Max tokens
-    $max_tokens = intval(esc_attr(get_option('chatbot_chatgpt_max_tokens_setting', '1000')));
+    $max_tokens = intval(esc_attr(get_option('chatbot_chatgpt_max_tokens_setting', '1024')));
 
     // Conversation Context - Ver 1.6.1
     $context = esc_attr(get_option('chatbot_chatgpt_conversation_context', 'You are a versatile, friendly, and helpful assistant designed to support me in a variety of tasks that responds in Markdown.'));
  
-    // Build conversation context using standardized function - Ver 2.3.9+
-    // This function handles conversation history building, message cleaning, and conversation continuity
-    // Note: Transformer Model API uses a simple context string, not structured messages
-    $conversation_context = chatbot_chatgpt_build_conversation_context('standard', 10, $session_id);
+    // Context History - Ver 1.6.1
+    $chatgpt_last_response = concatenateHistory('chatbot_chatgpt_context_history');
+    // DIAG Diagnostics - Ver 1.6.1
+    // back_trace( 'NOTICE', '$chatgpt_last_response: ' . $chatgpt_last_response);
+    
+    // IDEA Strip any href links and text from the $chatgpt_last_response
+    $chatgpt_last_response = preg_replace('/\[URL:.*?\]/', '', $chatgpt_last_response);
+
+    // IDEA Strip any $learningMessages from the $chatgpt_last_response
+    if (get_locale() !== "en_US") {
+        $localized_learningMessages = get_localized_learningMessages(get_locale(), $learningMessages);
+    } else {
+        $localized_learningMessages = $learningMessages;
+    }
+    $chatgpt_last_response = str_replace($localized_learningMessages, '', $chatgpt_last_response);
+
+    // IDEA Strip any $errorResponses from the $chatgpt_last_response
+    if (get_locale() !== "en_US") {
+        $localized_errorResponses = get_localized_errorResponses(get_locale(), $errorResponses);
+    } else {
+        $localized_errorResponses = $errorResponses;
+    }
+    $chatgpt_last_response = str_replace($localized_errorResponses, '', $chatgpt_last_response);
     
     // Knowledge Navigator keyword append for context
     $chatbot_chatgpt_kn_conversation_context = esc_attr(get_option('chatbot_chatgpt_kn_conversation_context', ''));
 
-    // Build a summary of conversation history for context (backward compatibility)
-    // Extract text content from structured messages to create a summary string
-    $chatgpt_last_response = '';
-    if (!empty($conversation_context['messages'])) {
-        $message_texts = [];
-        foreach ($conversation_context['messages'] as $msg) {
-            if (isset($msg['content'])) {
-                $message_texts[] = $msg['content'];
-            }
-        }
-        if (!empty($message_texts)) {
-            $chatgpt_last_response = implode(' ', $message_texts);
-        }
-    }
-
+    // Append prior message, then context, then Knowledge Navigator - Ver 1.6.1
+    // $context = $chatgpt_last_response . ' ' . $context . ' ' . $chatbot_chatgpt_kn_conversation_context;
     // Added "We previously have been talking about the following things: " - Ver 1.9.5 - 2024 04 12
     $sys_message = 'We previously have been talking about the following things: ';
 
+    // DIAG Diagnostics - Ver 1.6.1
+    // back_trace( 'NOTICE', '$context: ' . $context);
+
+    //
     // ENHANCED CONTEXT - Select some context to send with the message - Ver 1.9.6
+    //
     $use_enhanced_content_search = esc_attr(get_option('chatbot_chatgpt_use_advanced_content_search', 'No'));
 
+    // DIAG Diagnostics - Ver 1.9.6
+    // back_trace( 'NOTICE', '$use_enhanced_content_search: ' . $use_enhanced_content_search);
+
     if ($use_enhanced_content_search == 'Yes') {
+
+        // DIAG Diagnostics - Ver 1.9.6
+        // back_trace( 'NOTICE', '$enhancedContext: ' . $enhancedContext);
 
         // Focus the content based on the message from the user
         $enhancedContext = kn_enhance_context($message);
@@ -109,6 +102,9 @@ function chatbot_chatgpt_call_transformer_model_api($message, $user_id = null, $
         $contextInstructions = ' Use this information to help guide your response. ';
         $context = $contextInstructions . ' ' . $enhancedContext . ' ' . $context . ' ' . $chatbot_chatgpt_kn_conversation_context;
 
+        // DIAG Diagnostics - Ver 1.9.6
+        // back_trace( 'NOTICE', '$chatbot_chatgpt_kn_conversation_context: ' . $chatbot_chatgpt_kn_conversation_context);
+
     } else {
 
         // Original Context Instructions - No Enhanced Context
@@ -116,10 +112,16 @@ function chatbot_chatgpt_call_transformer_model_api($message, $user_id = null, $
 
     }
 
-    // Add session history to context if available (from conversation continuity)
-    if (!empty($conversation_context['session_history'])) {
-        // Session history is a concatenated string, so we'll add it to context
-        $context = $conversation_context['session_history'] . ' ' . $context;
+    // Conversation Continuity - Ver 2.1.8
+    $chatbot_chatgpt_conversation_continuation = esc_attr(get_option('chatbot_chatgpt_conversation_continuation', 'Off'));
+
+    // DIAG Diagnostics - Ver 2.1.8
+    // back_trace( 'NOTICE', '$session_id: ' . $session_id);
+    // back_trace( 'NOTICE', '$chatbot_chatgpt_conversation_continuation: ' . $chatbot_chatgpt_conversation_continuation);
+
+    if ($chatbot_chatgpt_conversation_continuation == 'On') {
+        $conversation_history = chatbot_chatgpt_get_converation_history($session_id);
+        $context = $conversation_history . ' ' . $context;
     }
 
     // Context History - Ver 1.6.1
@@ -128,6 +130,11 @@ function chatbot_chatgpt_call_transformer_model_api($message, $user_id = null, $
     // FIXME - LETS OVERRIDE $CONTEXT FOR NOW - Ver 2.2.1 - 2024-12-27
     $context = '';
     $chatbot_chatgpt_kn_conversation_context = '';
+
+    // DIAG Diagnostics - Ver 1.6.1
+    // back_trace( 'NOTICE', '$storedc: ' . $chatbot_chatgpt_kn_conversation_context);
+    // back_trace( 'NOTICE', '$context: ' . $context);
+    // back_trace( 'NOTICE', '$message: ' . $message);
 
     // Convert $message to an array (this will be used as a starting point)
     // $transformer_model_message = explode(' ', $message);
@@ -154,6 +161,9 @@ function chatbot_chatgpt_call_transformer_model_api($message, $user_id = null, $
     // Retrieve max tokens from the settings
     $max_tokens = intval(esc_attr(get_option('chatbot_transformer_model_max_tokens', '10000')));
 
+    // DIAG - Diagnostics - Ver 2.2.1
+    // back_trace( 'NOTICE', '$model: ' . $model);
+
     // Call the transformer model with the user input
     if ($model == 'lexical-context-model') {
         // Call the transformer model with the user input - transformer-word-based
@@ -168,42 +178,32 @@ function chatbot_chatgpt_call_transformer_model_api($message, $user_id = null, $
     } else {
         // Incorrect model selected
         $response = 'ERROR: Incorrect model selected. Please check the settings.';
-        // Clear locks on error
-        // Lock clearing removed - main send function handles locking
     }
 
     if (!empty($response)) {
         // Prepare the response body
         $response_body['choices'][0]['message']['content'] = trim($response);
-
-        // Final emitted-response normalization (Unicode whitespace + quote/punctuation spacing).
-        // Applies regardless of the underlying transformer model path.
-        if ( function_exists( 'transformer_model_lexical_context_normalize_emitted_response_spacing' ) ) {
-            $response_body['choices'][0]['message']['content'] = transformer_model_lexical_context_normalize_emitted_response_spacing(
-                (string) $response_body['choices'][0]['message']['content']
-            );
-        }
+        // back_trace( 'NOTICE', '$response_body["choices"][0]["message"]["content"]: ' . $response_body['choices'][0]['message']['content']);
     
         // Remove any trailing comma, colon, semicolon, or spaces and replace them with a period
         $response_body['choices'][0]['message']['content'] = preg_replace('/[,;:\s]+$/', '.', $response_body['choices'][0]['message']['content']);
+        // back_trace( 'NOTICE', '$response_body["choices"][0]["message"]["content"]: ' . $response_body['choices'][0]['message']['content']);
     
         // Ensure the message ends with a period, exclamation point, or question mark
         if (!preg_match('/[.!?]$/', $response_body['choices'][0]['message']['content'])) {
             $response_body['choices'][0]['message']['content'] = rtrim($response_body['choices'][0]['message']['content']) . '.';
         }
+        // back_trace( 'NOTICE', '$response_body["choices"][0]["message"]["content"]: ' . $response_body['choices'][0]['message']['content']);
             // Set the success response code
         $response_body['response']['code'] = 200; // Success code
     
     } else {
-        // Empty/false response: do not mark as HTTP 500 — consuming code treats 500 as "internal server error".
-        // Typical causes: timeout before return, empty assembly, or guard stripping all sentences.
-        $fallback = apply_filters(
-            'chatbot_transformer_model_empty_response_message',
-            __( 'I could not generate a response from the site content (empty result). Try a shorter or more specific question. If this persists, increase PHP max_execution_time or reduce corpus size.', 'chatbot-chatgpt' )
-        );
-        $response_body['choices'][0]['message']['content'] = is_string( $fallback ) ? $fallback : '';
-        $response_body['response']['code']                   = 200;
+        // Set the error response code
+        $response_body['response']['code'] = 500; // Internal server error
     }
+        
+    // DIAG - Diagnostics - Ver 1.8.1
+    // back_trace( 'NOTICE', '$response_body: ' . print_r($response_body, true));
 
     // Get the user ID and page ID
     if (empty($user_id)) {
@@ -228,11 +228,15 @@ function chatbot_chatgpt_call_transformer_model_api($message, $user_id = null, $
     $response_body["usage"]["completion_tokens"] = $word_count;
     $response_body["usage"]["total_tokens"] = $response_body["usage"]["prompt_tokens"] + $response_body["usage"]["completion_tokens"];
 
+    // DIAG - Diagnostics - Ver 2.1.6
+    // back_trace( 'NOTICE', '$response_body["usage"]["prompt_tokens"]: ' . $response_body["usage"]["prompt_tokens"]);
+    // back_trace( 'NOTICE', '$response_body["usage"]["completion_tokens"]: ' . $response_body["usage"]["completion_tokens"]);
+    
     // Add the usage to the conversation tracker
     if ($response_body['response']['code'] == 200) {
-        append_message_to_conversation_log($session_id, $user_id, $page_id, 'Prompt Tokens', null, null, null, $response_body["usage"]["prompt_tokens"]);
-        append_message_to_conversation_log($session_id, $user_id, $page_id, 'Completion Tokens', null, null, null, $response_body["usage"]["completion_tokens"]);
-        append_message_to_conversation_log($session_id, $user_id, $page_id, 'Total Tokens', null, null, null, $response_body["usage"]["total_tokens"]);
+        append_message_to_conversation_log($session_id, $user_id, $page_id, 'Prompt Tokens', null, null, $response_body["usage"]["prompt_tokens"]);
+        append_message_to_conversation_log($session_id, $user_id, $page_id, 'Completion Tokens', null, null, $response_body["usage"]["completion_tokens"]);
+        append_message_to_conversation_log($session_id, $user_id, $page_id, 'Total Tokens', null, null, $response_body["usage"]["total_tokens"]);
     }
     
     // Handle the response and return it
@@ -240,8 +244,6 @@ function chatbot_chatgpt_call_transformer_model_api($message, $user_id = null, $
 
         // Handle the response from the chat engine
         addEntry('chatbot_chatgpt_context_history', $response_body['choices'][0]['message']['content']);
-        // Clear locks on success
-        // Lock clearing removed - main send function handles locking
         return $response_body['choices'][0]['message']['content'];
 
     } else {
@@ -252,8 +254,6 @@ function chatbot_chatgpt_call_transformer_model_api($message, $user_id = null, $
         } else {
             $localized_errorResponses = $errorResponses;
         }
-        // Clear locks on error
-        // Lock clearing removed - main send function handles locking
         // Return a random error message
         return $localized_errorResponses[array_rand($localized_errorResponses)];
 

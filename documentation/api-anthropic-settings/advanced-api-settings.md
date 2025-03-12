@@ -2,7 +2,7 @@
 
 The Advanced API Settings allow you to configure critical parameters for the API connection used by the Kognetiks Chatbot. Follow these steps to ensure the plugin is properly set up:
 
-<img src="advanced-api-settings.png" alt="Advanced API Settings" style="width:auto;height:auto;">
+![Advanced API Settings](advanced-api-settings.png)
 
 1. **Base URL for API**:
    - **Description**: This field specifies the base URL for the Anthropic API. The plugin uses this URL to connect to the Anthropic servers.
@@ -23,7 +23,7 @@ The Advanced API Settings allow you to configure critical parameters for the API
 
 ## Tips
 
-- **Avoid Unnecessary Changes**: Unless you have a specific reason, it's best to leave the Base URL as the default provided by Anthropic.
+- **Avoid Unnecessary Changes**: Unless you have a specific reason, it’s best to leave the Base URL as the default provided by Anthropic.
 - **Monitor Performance**: If you experience issues with response times or API connectivity, consider adjusting the timeout setting and monitor the performance impact.
 - **Consult Documentation**: For more information on API parameters and troubleshooting, refer to the [Anthropic API Reference](https://docs.anthropic.com/en/api/getting-started).
 
@@ -31,5 +31,4 @@ By configuring these settings, you ensure that your Kognetiks Chatbot maintains 
 
 ---
 
-- **[Back to API Anthropic Settings](api-anthropic-model-settings.md)**
 - **[Back to the Overview](/overview.md)**

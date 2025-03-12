@@ -2,7 +2,7 @@
 
 The **Kognetiks Chatbot** plugin requires proper configuration to function correctly. Follow the steps below to set up your plugin:
 
-<img src="api-local-settings.png" alt="Local Server API" style="width:auto;height:auto;">
+![Local Server API](api-local-settings.png)
 
 1. **Local Server API Key**:
 
@@ -23,5 +23,4 @@ The **Kognetiks Chatbot** plugin requires proper configuration to function corre
 
 ---
 
-- **[Back to API Local Server Settings](api-local-model-settings.md)**
 - **[Back to the Overview](/overview.md)**

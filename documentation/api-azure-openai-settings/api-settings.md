@@ -2,7 +2,7 @@
 
 The **Kognetiks Chatbot** plugin requires proper configuration to function correctly. Follow the steps below to set up your plugin:
 
-<img src="api-settings.png" alt="Azure OpenAI API" style="width:auto;height:auto;">
+![Azure OpenAI API](api-settings.png)
 
 1. **Azure OpenAI API Key**:
 
@@ -23,5 +23,4 @@ The **Kognetiks Chatbot** plugin requires proper configuration to function corre
 
 ---
 
-- **[Back to API Azure OpenAI Settings](api-azure-openai-model-settings.md)**
 - **[Back to the Overview](/overview.md)**

@@ -2,7 +2,7 @@
 
 The **Kognetiks Chatbot** plugin requires proper configuration to function correctly. Follow the steps below to set up your plugin:
 
-<img src="api-deepseek-settings.png" alt="DeepSeek API" style="width:auto;height:auto;">
+![DeepSeek API](api-deepseek-settings.png)
 
 1. **DeepSeek API Key**:
 
@@ -23,5 +23,4 @@ The **Kognetiks Chatbot** plugin requires proper configuration to function corre
 
 ---
 
-- **[Back to API DeepSeek Settings](api-deepseep-model-settings.md)**
 - **[Back to the Overview](/overview.md)**

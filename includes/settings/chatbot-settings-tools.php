@@ -18,14 +18,7 @@ if ( ! defined( 'WPINC' ) ) {
 function chatbot_chatgpt_tools_settings_init() {
 
     // Register tools settings
-    register_setting(
-        'chatbot_chatgpt_tools',
-        'chatbot_chatgpt_options_exporter_extension',
-        array(
-            'type'              => 'string',
-            'sanitize_callback' => 'sanitize_text_field',
-        )
-    );
+    register_setting('chatbot_chatgpt_tools', 'chatbot_chatgpt_options_exporter_extension');
 
     // Tools Overview
     add_settings_section(
@@ -69,10 +62,10 @@ function chatbot_chatgpt_tools_settings_init() {
 
     // Manage Widget Logs
     add_settings_section(
-        'chatbot_manage_widget_logs_section',
+        'chatbot_chatgpt_manage_widget_logs_section',
         'Manage Widget Access Logs',
-        'chatbot_manage_widget_logs_section_callback',
-        'chatbot_manage_widget_logs'
+        'chatbot_chatgpt_manage_widget_logs_section_callback',
+        'chatbot_chatgpt_manage_widget_logs'
     );
     
     // Shortcode Tester Overview
@@ -143,8 +136,8 @@ function chatbot_chatgpt_options_exporter_button_callback() {
         <?php
             if (is_admin()) {
                 $header = " ";
-                $header .= '<a class="button button-primary" href="' . esc_url( wp_nonce_url( admin_url( 'admin-post.php?action=chatbot_chatgpt_download_options_data' ), 'chatbot_chatgpt_download_options_data' ) ) . '">Download Options Data</a>';
-                echo wp_kses_post( $header );
+                $header .= '<a class="button button-primary" href="' . esc_url(admin_url('admin-post.php?action=chatbot_chatgpt_download_options_data')) . '">Download Options Data</a>';
+                echo $header;
             }
         ?>
     </div>

@@ -2,7 +2,7 @@
 
 The **Kognetiks Chatbot** plugin requires proper configuration to function correctly. Follow the steps below to set up your plugin:
 
-<img src="api-chatgpt-api-settings.png" alt="ChatGPT API" style="width:auto;height:auto;">
+![ChatGPT API](api-chatgpt-api-settings.png)
 
 1. **ChatGPT API Key**:
 
@@ -23,5 +23,4 @@ The **Kognetiks Chatbot** plugin requires proper configuration to function corre
 
 ---
 
-- **[Back to API ChatGPT Settings](api-chatgpt-model-settings.md)**
 - **[Back to the Overview](/overview.md)**

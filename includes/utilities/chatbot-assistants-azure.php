@@ -62,9 +62,12 @@ function create_chatbot_azure_assistants_table() {
 
     // Check for errors after dbDelta
     if ($wpdb->last_error) {
-        back_trace('ERROR', 'Failed to insert row into table: ' . $table_name);
-        back_trace('ERROR', 'SQL: ' . $sql);
-        back_trace('ERROR', 'Error details: ' . $wpdb->last_error);
+        // logErrorToServer('Failed to create table: ' . $table_name);
+        // logErrorToServer('SQL: ' . $sql);
+        // logErrorToServer('Error details: ' . $wpdb->last_error);
+        error_log('Failed to create table: ' . $table_name);
+        error_log('SQL: ' . $sql);
+        error_log('Error details: ' . $wpdb->last_error);
         return false;  // Table creation failed
     }
 
@@ -72,12 +75,10 @@ function create_chatbot_azure_assistants_table() {
     upgrade_chatbot_azure_assistants_table();
 
     // Keep the chatbot_azure_number_of_shortcodes option updated - Ver 2.0.6
-    // REMOVED - Ver 2.2.7
-    // update_chatbot_azure_number_of_shortcodes();
+    update_chatbot_azure_number_of_shortcodes();
 
 }
-// REMOVED - Ver 2.2.7
-// register_activation_hook(__FILE__, 'create_chatbot_azure_assistants_table');
+register_activation_hook(__FILE__, 'create_chatbot_azure_assistants_table');
 
 // Drop the table for the chatbot assistants
 function drop_chatbot_azure_assistants_table() {
@@ -126,7 +127,6 @@ function get_chatbot_azure_assistant_by_key($id) {
     // $table_name = $wpdb->prefix . 'chatbot_azure_assistants';
     $table_name = $wpdb->prefix . 'chatbot_chatgpt_assistants'; // Ver 2.2.6
 
-
     $assistant_details = $wpdb->get_row(
         $wpdb->prepare(
             "SELECT * FROM $table_name WHERE id = %s",
@@ -165,7 +165,6 @@ function update_chatbot_azure_number_of_shortcodes() {
     $table_name = $wpdb->prefix . 'chatbot_chatgpt_assistants'; // Ver 2.2.6
 
     // Check if the table exists using a prepared statement
-
     $table_exists = $wpdb->get_var($wpdb->prepare("SHOW TABLES LIKE %s", $table_name)) == $table_name;
 
     if ($table_exists) {
@@ -182,7 +181,9 @@ function update_chatbot_azure_number_of_shortcodes() {
     }  
 
     update_option('chatbot_azure_number_of_shortcodes', $number_of_shortcodes);
-    
+
+    // Optionally log for debugging
+    // error_log('chatbot-assistants - Number of Shortcodes: ' . $number_of_shortcodes);
 }
 
 // Display the chatbot assistants table
@@ -268,53 +269,54 @@ function display_chatbot_azure_assistants_table() {
         echo '<tr>';
         echo '<td>';  // Actions column for each assistant row
         // Update button to trigger the updateAssistant function
-        echo '<button type="button" class="button button-primary button-small" onclick="updateAzureAssistant(' . absint( $assistant->id ) . ')">Update</button>&nbsp';
+        echo '<button type="button" class="button-primary" onclick="updateAssistant(' . $assistant->id . ')">Update</button>&nbsp';
         // Delete button to trigger the deleteAssistant function
-        echo '<button type="button" class="button button-primary button-small" onclick="deleteAzureAssistant(' . absint( $assistant->id ) . ')">Delete</button>';
+        echo '<button type="button" class="button-primary" onclick="deleteAssistant(' . $assistant->id . ')">Delete</button>';
         echo '</td>';
-        echo '<td onclick="copyToClipboard(\'[assistant-' . esc_js( $assistant->id ) . ']\')"><b>&#91;assistant-' . esc_html( $assistant->id ) . '&#93;</b></td>';
-        echo '<td><input type="text" name="assistant_id_' . absint( $assistant->id ) . '" value="' . esc_attr( $assistant->assistant_id ) . '"></td>';
-        echo '<td><input type="text" name="common_name_' . absint( $assistant->id ) . '" value="' . esc_attr( $assistant->common_name ) . '"></td>';
-        echo '<td><select name="style_' . absint( $assistant->id ) . '">';
-        echo '<option value="embedded"' . selected( $assistant->style, 'embedded', false ) . '>Embedded</option>';
-        echo '<option value="floating"' . selected( $assistant->style, 'floating', false ) . '>Floating</option>';
+        // echo '<td onclick="copyToClipboard(\'[assistant-' . $assistant->id . ']\')"><b>' . '&#91;assistant-' . $assistant->id . '&#93;' . '</b></br>or</br>[chatbot-' . $assistant->id . ']</td>';
+        echo '<td onclick="copyToClipboard(\'[assistant-' . $assistant->id . ']\')"><b>' . '&#91;assistant-' . $assistant->id . '&#93;' . '</b></td>';
+        echo '<td><input type="text" name="assistant_id_' . $assistant->id . '" value="' . $assistant->assistant_id . '"></td>';
+        echo '<td><input type="text" name="common_name_' . $assistant->id . '" value="' . $assistant->common_name . '"></td>';
+        echo '<td><select name="style_' . $assistant->id . '">';
+        echo '<option value="embedded"' . ($assistant->style == 'embedded' ? ' selected' : '') . '>Embedded</option>';
+        echo '<option value="floating"' . ($assistant->style == 'floating' ? ' selected' : '') . '>Floating</option>';
         echo '</select></td>';
-        echo '<td><select name="audience_' . absint( $assistant->id ) . '">';
-        echo '<option value="all"' . selected( $assistant->audience, 'all', false ) . '>All</option>';
-        echo '<option value="visitors"' . selected( $assistant->audience, 'visitors', false ) . '>Visitors</option>';
-        echo '<option value="logged-in"' . selected( $assistant->audience, 'logged-in', false ) . '>Logged-in</option>';
+        echo '<td><select name="audience_' . $assistant->id . '">';
+        echo '<option value="all"' . ($assistant->audience == 'all' ? ' selected' : '') . '>All</option>';
+        echo '<option value="visitors"' . ($assistant->audience == 'visitors' ? ' selected' : '') . '>Visitors</option>';
+        echo '<option value="logged-in"' . ($assistant->audience == 'logged-in' ? ' selected' : '') . '>Logged-in</option>';
         echo '</select></td>';
-        echo '<td><select name="voice_' . absint( $assistant->id ) . '">';
-        echo '<option value="alloy"' . selected( $assistant->voice, 'alloy', false ) . '>Alloy</option>';
-        echo '<option value="echo"' . selected( $assistant->voice, 'echo', false ) . '>Echo</option>';
-        echo '<option value="fable"' . selected( $assistant->voice, 'fable', false ) . '>Fable</option>';
-        echo '<option value="onyx"' . selected( $assistant->voice, 'onyx', false ) . '>Onyx</option>';
-        echo '<option value="nova"' . selected( $assistant->voice, 'nova', false ) . '>Nova</option>';
-        echo '<option value="shimmer"' . selected( $assistant->voice, 'shimmer', false ) . '>Shimmer</option>';
-        echo '<option value="none"' . selected( $assistant->voice, 'none', false ) . '>None</option>';
+        echo '<td><select name="voice_' . $assistant->id . '">';
+        echo '<option value="alloy"' . ($assistant->voice == 'alloy' ? ' selected' : '') . '>Alloy</option>';
+        echo '<option value="echo"' . ($assistant->voice == 'echo' ? ' selected' : '') . '>Echo</option>';
+        echo '<option value="fable"' . ($assistant->voice == 'fable' ? ' selected' : '') . '>Fable</option>';
+        echo '<option value="onyx"' . ($assistant->voice == 'onyx' ? ' selected' : '') . '>Onyx</option>';
+        echo '<option value="nova"' . ($assistant->voice == 'nova' ? ' selected' : '') . '>Nova</option>';
+        echo '<option value="shimmer"' . ($assistant->voice == 'shimmer' ? ' selected' : '') . '>Shimmer</option>';
+        echo '<option value="none"' . ($assistant->voice == 'none' ? ' selected' : '') . '>None</option>';
         echo '</select></td>';
-        echo '<td><select name="allow_file_uploads_' . absint( $assistant->id ) . '">';
-        echo '<option value="Yes"' . selected( $assistant->allow_file_uploads, 'Yes', false ) . '>Yes</option>';
-        echo '<option value="No"' . selected( $assistant->allow_file_uploads, 'No', false ) . '>No</option>';
+        echo '<td><select name="allow_file_uploads_' . $assistant->id . '">';
+        echo '<option value="Yes"' . ($assistant->allow_file_uploads == 'Yes' ? ' selected' : '') . '>Yes</option>';
+        echo '<option value="No"' . ($assistant->allow_file_uploads == 'No' ? ' selected' : '') . '>No</option>';
         echo '</select></td>';
-        echo '<td><select name="allow_transcript_downloads_' . absint( $assistant->id ) . '">';
-        echo '<option value="Yes"' . selected( $assistant->allow_transcript_downloads, 'Yes', false ) . '>Yes</option>';
-        echo '<option value="No"' . selected( $assistant->allow_transcript_downloads, 'No', false ) . '>No</option>';
+        echo '<td><select name="allow_transcript_downloads_' . $assistant->id . '">';
+        echo '<option value="Yes"' . ($assistant->allow_transcript_downloads == 'Yes' ? ' selected' : '') . '>Yes</option>';
+        echo '<option value="No"' . ($assistant->allow_transcript_downloads == 'No' ? ' selected' : '') . '>No</option>';
         echo '</select></td>';
-        echo '<td><select name="show_assistant_name_' . absint( $assistant->id ) . '">';
-        echo '<option value="Yes"' . selected( $assistant->show_assistant_name, 'Yes', false ) . '>Yes</option>';
-        echo '<option value="No"' . selected( $assistant->show_assistant_name, 'No', false ) . '>No</option>';
+        echo '<td><select name="show_assistant_name_' . $assistant->id . '">';
+        echo '<option value="Yes"' . ($assistant->show_assistant_name == 'Yes' ? ' selected' : '') . '>Yes</option>';
+        echo '<option value="No"' . ($assistant->show_assistant_name == 'No' ? ' selected' : '') . '>No</option>';
         echo '</select></td>';
-        echo '<td><textarea name="initial_greeting_' . absint( $assistant->id ) . '">' . esc_textarea( $assistant->initial_greeting ) . '</textarea></td>';
-        echo '<td><textarea name="subsequent_greeting_' . absint( $assistant->id ) . '">' . esc_textarea( $assistant->subsequent_greeting ) . '</textarea></td>';
-        echo '<td><textarea name="placeholder_prompt_' . absint( $assistant->id ) . '">' . esc_textarea( $assistant->placeholder_prompt ) . '</textarea></td>';
-        echo '<td><textarea name="additional_instructions_' . absint( $assistant->id ) . '">' . esc_textarea( $assistant->additional_instructions ) . '</textarea></td>';
+        echo '<td><textarea name="initial_greeting_' . $assistant->id . '">' . $assistant->initial_greeting . '</textarea></td>';
+        echo '<td><textarea name="subsequent_greeting_' . $assistant->id . '">' . $assistant->subsequent_greeting . '</textarea></td>';
+        echo '<td><textarea name="placeholder_prompt_' . $assistant->id . '">' . $assistant->placeholder_prompt . '</textarea></td>';
+        echo '<td><textarea name="additional_instructions_' . $assistant->id . '">' . $assistant->additional_instructions . '</textarea></td>';
         echo '</tr>';
     }
 
     // Row for adding a new assistant
     echo '<tr>';
-    echo '<td><button type="button" class="button button-primary button-small" onclick="addNewAzureAssistant()">Add New Assistant</button></td>';  // Actions column for adding new assistant
+    echo '<td><button type="button" class="button-primary" onclick="addNewAssistant()">Add New Assistant</button></td>';  // Actions column for adding new assistant
     echo '<td>New</td>';
     echo '<td><input type="text" name="new_assistant_id" placeholder="Please provide the GPT Assistant Id."></td>';
     echo '<td><input type="text" name="new_common_name" placeholder="Common Name"></td>';
@@ -362,17 +364,9 @@ function display_chatbot_azure_assistants_table() {
 // Scripts for the chatbot assistants table
 function chatbot_azure_assistants_scripts() {
 
-    if ( ! current_user_can('manage_options') ) {
-        return;
-    }
+    if ( current_user_can('manage_options') ) {
 
-    $page = isset( $_GET['page'] ) ? sanitize_text_field( wp_unslash( $_GET['page'] ) ) : '';
-    $tab  = isset( $_GET['tab'] ) ? sanitize_text_field( wp_unslash( $_GET['tab'] ) ) : '';
-    if ( $page !== 'chatbot-chatgpt' || $tab !== 'gpt_azure_assistants' ) {
-        return;
-    }
-
-    $nonce = wp_create_nonce('chatbot_nonce_action');
+        $nonce = wp_create_nonce('chatbot_nonce_action');
 
         ?>
         <script type="text/javascript">
@@ -380,7 +374,7 @@ function chatbot_azure_assistants_scripts() {
             var chatbot_nonce = "<?php echo esc_js($nonce); ?>";
 
             // Function to update an assistant's details
-            function updateAzureAssistant(id) {
+            function updateAssistant(id) {
                 var data = {
                     action: 'azure_update_assistant',
                     id: id,
@@ -403,13 +397,12 @@ function chatbot_azure_assistants_scripts() {
                 // Send the update request via AJAX
                 jQuery.post(ajaxurl, data, function(response) {
                     alert('Assistant updated successfully!');
-                    window.programmaticReload = true;
                     location.reload();  // Reload the page to reflect the deletion
                 });
             }
 
             // Function to delete an assistant
-            function deleteAzureAssistant(id) {
+            function deleteAssistant(id) {
                 var data = {
                     action: 'azure_delete_assistant',
                     id: id
@@ -420,13 +413,12 @@ function chatbot_azure_assistants_scripts() {
                 // Send the delete request via AJAX
                 jQuery.post(ajaxurl, data, function(response) {
                     alert('Assistant deleted successfully!');
-                    window.programmaticReload = true;
                     location.reload();  // Reload the page to reflect the deletion
                 });
             }
 
             // Function to add a new assistant
-            function addNewAzureAssistant() {
+            function addNewAssistant() {
                 var data = {
                     action: 'azure_add_new_assistant',
                     assistant_id: document.getElementsByName('new_assistant_id')[0].value,
@@ -448,13 +440,14 @@ function chatbot_azure_assistants_scripts() {
                 // Send the add request via AJAX
                 jQuery.post(ajaxurl, data, function(response) {
                     alert('New assistant added successfully!');
-                    window.programmaticReload = true;
                     location.reload();  // Reload the page to reflect the addition
                 });
             }
 
         </script>
         <?php
+
+    }
 
 }
 add_action('admin_footer', 'chatbot_azure_assistants_scripts');
@@ -510,8 +503,8 @@ function azure_update_assistant() {
 
     // Check for errors after update
     if ($wpdb->last_error) {
-        back_trace('ERROR', 'Failed to update row in table: ' . $table_name);
-        back_trace('ERROR', 'Error details: ' . $wpdb->last_error);
+        error_log('Failed to update row in table: ' . $table_name);
+        error_log('Error details: ' . $wpdb->last_error);
         return false;  // Row update failed
     }
 
@@ -541,8 +534,8 @@ function azure_delete_assistant() {
 
     // Check for errors after delete
     if ($wpdb->last_error) {
-        back_trace('ERROR', 'Failed to delete row from table: ' . $table_name);
-        back_trace('ERROR', 'Error details: ' . $wpdb->last_error);
+        error_log('Failed to delete row from table: ' . $table_name);
+        error_log('Error details: ' . $wpdb->last_error);
         return false;  // Row deletion failed
     }
 
@@ -605,8 +598,8 @@ function azure_add_new_assistant() {
 
     // Check for errors after insert
     if ($wpdb->last_error) {
-        back_trace('ERROR', 'Failed to insert row into table: ' . $table_name);
-        back_trace('ERROR', 'Error details: ' . $wpdb->last_error);
+        error_log('Failed to insert row into table: ' . $table_name);
+        error_log('Error details: ' . $wpdb->last_error);
         return false;  // Row insertion failed
     }
 
@@ -652,8 +645,8 @@ function upgrade_chatbot_azure_assistants_table() {
 
         // Check for errors after insert
         if ($wpdb->last_error) {
-            back_trace('ERROR', 'Failed to insert row into table: ' . $table_name);
-            back_trace('ERROR', 'Error details: ' . $wpdb->last_error);
+            error_log('Failed to insert row into table: ' . $table_name);
+            error_log('Error details: ' . $wpdb->last_error);
             return false;  // Row insertion failed
         }
 
@@ -680,8 +673,8 @@ function upgrade_chatbot_azure_assistants_table() {
 
         // Check for errors after insert
         if ($wpdb->last_error) {
-            back_trace('ERROR', 'Failed to insert row into table: ' . $table_name);
-            back_trace('ERROR', 'Error details: ' . $wpdb->last_error);
+            error_log('Failed to insert row into table: ' . $table_name);
+            error_log('Error details: ' . $wpdb->last_error);
             return false;  // Row insertion failed
         }
         

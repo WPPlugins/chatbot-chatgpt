@@ -2,7 +2,7 @@
 
 The Token Data settings allow you to monitor and export the token usage data collected by the **Kognetiks Chatbot**. Tokens represent the smallest units of text processed by the chatbot, and tracking their usage helps in managing API costs and understanding chatbot activity. Follow these steps to understand and use these settings:
 
-<img src="token-data.png" alt="Token Data" style="width:auto;height:auto;">
+![Token Data](token-data.png)
 
 1. **Token Data Overview**:
    - **Description**: This section provides a summary of the token usage data collected by the chatbot.
@@ -41,5 +41,4 @@ By using these settings, you can effectively monitor and analyze the token usage
 
 ---
 
-- **[Back to Reporting Overview](reporting.md)**
 - **[Back to the Overview](/overview.md)**

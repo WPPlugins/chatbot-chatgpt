@@ -128,14 +128,14 @@ function chatbot_chatgpt_decrypt_api_key($data, $option_name = null) {
 
     // Fix the JSON before decrypting.
     $data = html_entity_decode($data);
-    // error_log('[Chatbot] [chatbot-keyguard.php] chatbot_chatgpt_decrypt_api_key() - $data: ' . print_r($data, true));
+    // error_log('chatbot-keyguard.php: chatbot_chatgpt_decrypt_api_key() - $data: ' . print_r($data, true));
     
     // Attempt to decode the data as JSON.
     $decoded = json_decode($data, true);
     
     // If not in the expected JSON format, assume it's plain text.
     if (!is_array($decoded) || !isset($decoded['iv']) || !isset($decoded['encrypted'])) {
-        // error_log('[Chatbot] [chatbot-keyguard.php] Plaintext detected.');
+        // error_log('chatbot-keyguard.php: Plaintext detected.');
 
         $chatbot_ai_platform_choice = esc_attr( get_option('chatbot_ai_platform_choice') );
         switch ($chatbot_ai_platform_choice) {
@@ -151,12 +151,6 @@ function chatbot_chatgpt_decrypt_api_key($data, $option_name = null) {
             case 'DeepSeek':
                 $option_name = 'chatbot_deepseek_api_key';
                 break;
-            case 'Google':
-                $option_name = 'chatbot_google_api_key';
-                break;
-            case 'Mistral':
-                $option_name = 'chatbot_mistral_api_key';
-                break;
             case 'Azure OpenAI':
                 $option_name = 'chatbot_azure_api_key';
                 break;
@@ -171,8 +165,7 @@ function chatbot_chatgpt_decrypt_api_key($data, $option_name = null) {
         if (!empty($option_name)) {
             $encrypted_value = chatbot_chatgpt_encrypt_api_key($data);
             update_option($option_name, $encrypted_value);
-            // error_log('[Chatbot] [chatbot-keyguard.php] Failed to insert row into table: ' . $table_name);
-            // error_log('[Chatbot] [chatbot-keyguard.php] Updated option ' . $option_name . ' with encrypted value.');
+            // error_log('chatbot-keyguard.php: Updated option ' . $option_name . ' with encrypted value.');
         }
         // Return the plain text.
         return $data;
@@ -180,9 +173,9 @@ function chatbot_chatgpt_decrypt_api_key($data, $option_name = null) {
     
     // Otherwise, use the stored keyguard to decrypt.
     $keyguard = chatbot_chatgpt_generate_and_store_keyguard();
-    // error_log('[Chatbot] [chatbot-keyguard.php] chatbot_chatgpt_decrypt_api_key() - $keyguard: ' . $keyguard);
+    // error_log('chatbot-keyguard.php: chatbot_chatgpt_decrypt_api_key() - $keyguard: ' . $keyguard);
     $decrypted_key = chatbot_chatgpt_decrypt_api_key_with_key($data, $keyguard);
-    // error_log('[Chatbot] [chatbot-keyguard.php] chatbot_chatgpt_decrypt_api_key() - $decrypted_key: ' . $decrypted_key);
+    // error_log('chatbot-keyguard.php: chatbot_chatgpt_decrypt_api_key() - $decrypted_key: ' . $decrypted_key);
     return $decrypted_key;
 
 }
@@ -247,11 +240,12 @@ function chatbot_chatgpt_fetch_stored_api_keys($chatbot_ai_platform_choice = nul
         'chatbot_nvidia_api_key' => esc_attr( get_option('chatbot_nvidia_api_key') ),
         'chatbot_anthropic_api_key' => esc_attr( get_option('chatbot_anthropic_api_key') ),
         'chatbot_deepseek_api_key' => esc_attr( get_option('chatbot_deepseek_api_key') ),
-        'chatbot_google_api_key' => esc_attr( get_option('chatbot_google_api_key') ),
-        'chatbot_mistral_api_key' => esc_attr( get_option('chatbot_mistral_api_key') ),
         'chatbot_azure_api_key' => esc_attr( get_option('chatbot_azure_api_key') ),
     );
-    
+
+    // DIAG - Diagnostics
+    // error_log('chatbot-keyguard.php: chatbot_chatgpt_fetch_stored_api_keys() - $stored_keys: ' . print_r($stored_keys, true));
+
     return $stored_keys;
 
 }
@@ -269,10 +263,6 @@ function chatbot_chatgpt_update_stored_api_key($key_id, $new_encrypted_value) {
         update_option('chatbot_anthropic_api_key', $new_encrypted_value);
     } elseif ($key_id == 'chatbot_deepseek_api_key') {
         update_option('chatbot_deepseek_api_key', $new_encrypted_value);
-    } elseif ($key_id == 'chatbot_google_api_key') {
-        update_option('chatbot_google_api_key', $new_encrypted_value);
-    } elseif ($key_id == 'chatbot_mistral_api_key') {
-        update_option('chatbot_mistral_api_key', $new_encrypted_value);
     } elseif ($key_id == 'chatbot_azure_api_key') {
         update_option('chatbot_azure_api_key', $new_encrypted_value);
     }

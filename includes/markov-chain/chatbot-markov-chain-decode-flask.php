@@ -18,7 +18,7 @@ function generate_markov_text_flask_model($startWords = [], $max_tokens = 500, $
     global $chatbot_markov_chain_fallback_response;
 
     // Vary the $minLength between the chain length the the maximum tokens - Ver 2.1.9.1
-    $minLength = wp_rand( $minLength, (int) ( $max_tokens / 2 ) );
+    $minLength = rand($minLength, $max_tokens / 2);
 
     $chainLength = esc_attr(get_option('chatbot_markov_chain_length', 3));
 
@@ -99,7 +99,7 @@ function generate_markov_text_flask_model($startWords = [], $max_tokens = 500, $
     // Final cleanup and punctuation check to ensure sentence completion
     $response = implode(' ', $words);
 
-    // If it doesn't end with a period, check for possible endings or add punctuation
+    // If it doesn’t end with a period, check for possible endings or add punctuation
     if (!preg_match('/[.!?]$/', $response)) {
         $response = rtrim($response, ' ,;') . '.';
     }
@@ -122,6 +122,10 @@ function checkKeyInDatabase($key, $attempts = 1) {
     // Check the database for an exact match
     $result = $wpdb->get_var($wpdb->prepare("SELECT word FROM $table_name WHERE word = %s", $key));
 
+    // DIAG - Diagnostics - V 2.1.9
+    // back_trace( 'NOTICE', 'Checking key: ' . $key . ' - Result: ' . $result);
+    // back_trace( 'NOTICE', 'Attempts: ' . $attempts);
+
     // If no exact match is found, try using the wildcard approach
     if ($result === null) {
         $keyWords = explode(' ', $key);
@@ -134,6 +138,10 @@ function checkKeyInDatabase($key, $attempts = 1) {
 
         // Use LIKE for the wildcard search
         $result = $wpdb->get_var($wpdb->prepare("SELECT word FROM $table_name WHERE word LIKE %s", $wildcardKey));
+
+        // Diagnostic output to log the wildcard key generation and attempt number
+        // back_trace( 'NOTICE', 'Attempt ' . $attempts . ': Wildcard key after shuffle - ' . $wildcardKey);
+        // back_trace( 'NOTICE', 'Wildcard key result: ' . $result);
 
         // Recursive call with incremented attempts if no result is found
         if ($result === null) {
@@ -178,6 +186,10 @@ function getNextWordFromDatabase($currentWord, $attempts = 1, $randomWordAttempt
         return null;
     }
 
+    // Diagnostic output
+    // back_trace( 'NOTICE', 'Checking current word: ' . $currentWord);
+    // back_trace( 'NOTICE', 'Attempts: ' . $attempts);
+
     // Query to get possible next words and their frequencies
     $results = $wpdb->get_results(
         $wpdb->prepare("SELECT next_word, frequency FROM $table_name WHERE word = %s", $currentWord),
@@ -202,6 +214,7 @@ function getNextWordFromDatabase($currentWord, $attempts = 1, $randomWordAttempt
     if ($approach === "Laplace Smoothing") {
 
         // Using Laplace smoothing to calculate probabilities and select the next word
+        // back_trace( 'NOTICE', 'Using Laplace Smoothing to calculate probabilities and select the next word' );
 
         // Implement Laplace smoothing to calculate probabilities
         // Calculate the vocabulary size (number of possible next words)
@@ -221,7 +234,7 @@ function getNextWordFromDatabase($currentWord, $attempts = 1, $randomWordAttempt
         });
 
         // Use the probabilities to select the next word
-        $random = wp_rand( 0, 1000000 ) / 1000000; // Generate a random float between 0 and 1
+        $random = mt_rand() / mt_getrandmax(); // Generate a random float between 0 and 1
         $cumulative = 0;
 
         foreach ($results as $row) {
@@ -237,6 +250,7 @@ function getNextWordFromDatabase($currentWord, $attempts = 1, $randomWordAttempt
     } else {
 
         // Using original (V2.1.9) approach to calculate probabilities and select the next word
+        // back_trace( 'NOTICE', 'Using Original (V2.1.9) approach to calculate probabilities and select the next word' );
 
         // Sort results by frequency to get the most common word
         usort($results, function($a, $b) {
@@ -248,13 +262,13 @@ function getNextWordFromDatabase($currentWord, $attempts = 1, $randomWordAttempt
         $probabilityThreshold = esc_attr(get_option('chatbot_markov_chain_probability_threshold', 95));
 
         // Probability or chance to select the most frequent word
-        if (wp_rand( 1, 100 ) <= $probabilityThreshold) {
+        if (mt_rand(1, 100) <= $probabilityThreshold) {
             return $results[0]['next_word']; // Return the most frequent word
         }
 
         // Otherwise, use the probabilistic approach
         $totalProbability = array_sum(array_column($results, 'frequency'));
-        $random = wp_rand( 1, $totalProbability );
+        $random = mt_rand(1, $totalProbability);
 
         $cumulative = 0;
         foreach ($results as $row) {
@@ -344,7 +358,7 @@ function clean_up_markov_chain_response($response) {
     $response = preg_replace('/\s+/', ' ', $response);
 
     // Step 4: Basic punctuation cleanup
-    // Ensure there's no space before punctuation and that spaces after punctuation are managed correctly
+    // Ensure there’s no space before punctuation and that spaces after punctuation are managed correctly
     $response = preg_replace('/\s+([?.!,])/', '$1', $response);  // No space before punctuation
     $response = preg_replace('/([?.!,])([^\s?.!,])/', '$1 $2', $response);  // Space after punctuation
     $response = preg_replace('/([?.!,])\s+([\'"])/', '$1$2', $response);  // No space between punctuation and quote

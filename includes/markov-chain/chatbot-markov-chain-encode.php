@@ -15,16 +15,14 @@ if ( ! defined( 'WPINC' ) ) {
 // Run the Markov Chain algorithm and store the chain in the database
 function runMarkovChatbotAndSaveChain() {
 
-    if ( chatbot_chatgpt_beta_engine_state( 'markov' ) !== 'ready' ) {
-        chatbot_chatgpt_beta_engine_begin( 'markov' );
-    } else {
-        update_option( chatbot_chatgpt_beta_engine_build_generation_key( 'markov' ), chatbot_chatgpt_beta_engine_generation( 'markov' ), false );
-    }
+    // Diagnostics
+    // back_trace( 'NOTICE', 'runMarkovChatbotAndSaveChain - Start');
 
     // Step 0: Force a full rebuild if necessary
     $force_rebuild = esc_attr(get_option('chatbot_markov_chain_force_rebuild', 'No'));
 
     if ($force_rebuild == 'Yes') {
+        // back_trace( 'NOTICE', 'Forcing a full rebuild of the Markov Chain');
         dropMarkovChainTable();
         update_option('chatbot_markov_chain_force_rebuild', 'No');
         // Reset the timestamp
@@ -37,6 +35,7 @@ function runMarkovChatbotAndSaveChain() {
     // Step 2: Get the last updated timestamp for the Markov Chain
     $last_updated = esc_attr(get_option('chatbot_markov_chain_last_updated', '2000-01-01 00:00:00'));
 
+    // back_trace( 'NOTICE', 'Last updated timestamp: ' . $last_updated);
 
     // Step 3: Initialize batch processing variables
     $batch_starting_points = get_transient('chatbot_markov_chain_batch_starting_points');
@@ -49,12 +48,15 @@ function runMarkovChatbotAndSaveChain() {
     }
 
     $batch_size = max(1, min(intval(esc_attr(get_option('chatbot_markov_chain_batch_size', 10))), 100)); // Limit batch size between 1 and 100
+    // back_trace( 'NOTICE', 'Batch size: ' . $batch_size);
 
     // Step 4: Get the total number of posts
     $total_posts = wp_count_posts('post')->publish;
+    // back_trace( 'NOTICE', 'Total number of posts: ' . $total_posts);
 
     // Step 5: Calculate the number of batches
     $total_batches = ceil($total_posts / $batch_size);
+    // back_trace( 'NOTICE', 'Total number of batches: ' . $total_batches);
 
     // Step 6: Set the maximum execution time
     ini_set('max_execution_time', 300);
@@ -69,6 +71,7 @@ function runMarkovChatbotAndSaveChain() {
         prod_trace( 'NOTICE', 'Database Size: ' . $stats['table_size_mb'] . ' MB');
     }
 
+    // back_trace( 'NOTICE', 'runMarkovChatbotAndSaveChain - End');
 }
 
 // Create or update the Markov Chain table
@@ -122,14 +125,13 @@ function createMarkovChainTable() {
 
     prod_trace( 'NOTICE', 'Markov Chain table created/updated successfully.');
 }
-// Register on the main plugin file — __FILE__ here is this include, so it would never fire.
-if ( defined( 'CHATBOT_CHATGPT_PLUGIN_FILE' ) ) {
-    register_activation_hook( CHATBOT_CHATGPT_PLUGIN_FILE, 'createMarkovChainTable' );
-}
+// Register the table creation function to run on plugin activation
+register_activation_hook(__FILE__, 'createMarkovChainTable');
 
 // Drop the Markov Chain table
 function dropMarkovChainTable() {
 
+    // back_trace( 'NOTICE', 'dropMarkovChainTable - Start');
 
     global $wpdb;
 
@@ -153,6 +155,7 @@ function dropMarkovChainTable() {
 // Process content in batches
 function processContentBatches($last_updated, $batch_starting_points, $batch_size) {
 
+    // back_trace( 'NOTICE', 'processContentBatches - Start');
 
     // FIXME - For now, we are only processing posts - 2.2.0
     // Process posts, comments, and synthetic data
@@ -170,19 +173,14 @@ function processContentBatches($last_updated, $batch_starting_points, $batch_siz
 
         $content = getContentBatch($last_updated, $batch_starting_point, $batch_size, $type);
 
-        if ( $content === false ) {
-            prod_trace( 'NOTICE', "No content found for processing type: $type. Skipping to next type.");
-        } else {
-            if ( $content !== '' ) {
-                $generation = (int) get_option( chatbot_chatgpt_beta_engine_build_generation_key( 'markov' ), 0 );
-                if ( chatbot_chatgpt_beta_engine_build_is_current( 'markov', $generation ) ) {
-                    buildMarkovChain($content);
-                }
-            }
+        if ($content) {
+            buildMarkovChain($content);
             $batch_starting_point++;
             $batch_starting_points[$type] = $batch_starting_point;
             set_transient('chatbot_markov_chain_batch_starting_points', $batch_starting_points, 12 * HOUR_IN_SECONDS);
-            $all_batches_completed = false;
+            $all_batches_completed = false; // There are still batches to process
+        } else {
+            prod_trace( 'NOTICE', "No content found for processing type: $type. Skipping to next type.");
         }
     }
 
@@ -193,21 +191,18 @@ function processContentBatches($last_updated, $batch_starting_points, $batch_siz
             if (!wp_schedule_single_event(time() + 60, 'chatbot_markov_chain_next_batch')) {
                 prod_trace( 'ERROR', 'Failed to schedule next batch for Markov Chain processing.');
             } else {
+                // back_trace( 'NOTICE', 'Next batch scheduled.');
             }
         }
 
     } else {
 
         // All batches are completed
-        $generation = (int) get_option( chatbot_chatgpt_beta_engine_build_generation_key( 'markov' ), 0 );
-        if ( chatbot_chatgpt_beta_engine_commit( 'markov', $generation ) ) {
-            updateMarkovChainTimestamp();
-            update_option('chatbot_markov_chain_build_schedule', 'Completed');
-            delete_transient('chatbot_markov_chain_batch_starting_points');
-            delete_option('chatbot_markov_chain_build_schedule');
-        } else {
-            update_option('chatbot_markov_chain_build_status', 'Invalidated');
-        }
+        updateMarkovChainTimestamp(); // Update last_updated here
+        update_option('chatbot_markov_chain_build_schedule', 'Completed');
+        delete_transient('chatbot_markov_chain_batch_starting_points');
+        delete_option('chatbot_markov_chain_build_schedule');
+        // back_trace( 'NOTICE', 'All temporary data cleaned up after completion.');
     }
 
     prod_trace( 'NOTICE', 'processContentBatches - End');
@@ -222,15 +217,17 @@ function getContentBatch($last_updated, $batch_starting_point, $batch_size, $pro
 
     $offset = ($batch_starting_point - 1) * $batch_size;
 
+    // back_trace( 'NOTICE', '$last_updated: ' . $last_updated);
+    // back_trace( 'NOTICE', '$batch_starting_point: ' . $batch_starting_point);
 
-    $last_updated_date = gmdate('Y-m-d H:i:s', strtotime($last_updated));
+    $last_updated_date = date('Y-m-d H:i:s', strtotime($last_updated));
+    // back_trace( 'NOTICE', '$last_updated_date: ' . $last_updated_date);
 
     if ($processing_type == 'posts') {
         // Fetch posts and pages
         $args = [
             'post_type'      => ['post', 'page'],
             'post_status'    => 'publish',
-            'has_password'   => false,
             'date_query'     => [
                 [
                     'column' => 'post_modified', // Use the post_modified column
@@ -246,31 +243,30 @@ function getContentBatch($last_updated, $batch_starting_point, $batch_size, $pro
 
         $query = new WP_Query($args);
         $content = '';
-        $saw_posts = false;
 
         // Count of posts fetched
         $post_count = $query->post_count;
+        // back_trace( 'NOTICE', 'Number of posts fetched: ' . $post_count);
 
         if ($query->have_posts()) {
             while ($query->have_posts()) {
 
                 $query->the_post();
-                $saw_posts = true;
-                $post_id = get_the_ID();
-                if ( ! chatbot_chatgpt_is_post_eligible_for_knowledge( $post_id ) ) {
-                    continue;
-                }
 
                 // Clean up the post content
-                $clean_content = clean_up_training_data( chatbot_chatgpt_post_content_for_knowledge( $post_id ) );
+                $clean_content = clean_up_training_data(get_the_content());
                 $clean_post_title = clean_up_training_data(get_the_title());
+
+                // DIAG - Diagnostics - Ver 2.2.0
+                // back_trace( 'NOTICE', 'Post ID: ' . get_the_ID());
+                // back_trace( 'NOTICE', 'Post Title: ' . get_the_title());                
 
                 $content .= ' ' . $clean_post_title . ' ' . $clean_content;
             }
 
             wp_reset_postdata();
 
-            return $saw_posts ? $content : false;
+            return $content;
 
         } else {
 
@@ -297,19 +293,14 @@ function getContentBatch($last_updated, $batch_starting_point, $batch_size, $pro
 
         if (!empty($comments)) {
             $content = '';
-            $saw_comments = false;
             foreach ($comments as $comment) {
-                $saw_comments = true;
-                if ( ! chatbot_chatgpt_is_comment_eligible_for_knowledge( $comment ) ) {
-                    continue;
-                }
                 $clean_comment = clean_up_training_data($comment->comment_content);
                 $content .= ' ' . $clean_comment;
             }
-            return $saw_comments ? $content : false;
+            return $content;
+        } else {
+            return false;
         }
-
-        return false;
     }
 
     if ($processing_type == 'synthetic') {

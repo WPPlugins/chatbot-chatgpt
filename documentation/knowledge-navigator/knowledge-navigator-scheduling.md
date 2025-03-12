@@ -2,7 +2,7 @@
 
 The Knowledge Navigator Scheduling settings allow you to automate the content analysis process, ensuring that your chatbot's knowledge base remains current. Follow these steps to configure these options:
 
-<img src="knowledge-navigator-scheduling.png" alt="Knowledge Navigator Scheduling" style="width:auto;height:auto;">
+![Knowledge Navigator Scheduling](knowledge-navigator-scheduling.png)
 
 1. **Select Run Schedule**:
    - **Description**: This dropdown allows you to set the frequency at which the Knowledge Navigator scans your website content.
@@ -61,5 +61,4 @@ By configuring these settings, you ensure that your Kognetiks Chatbot stays up-t
 
 ---
 
-- **[Back to Knowledge Navigator Settings](knowledge-navigator.md)**
 - **[Back to the Overview](/overview.md)**
