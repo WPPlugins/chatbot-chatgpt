@@ -1,106 +1,58 @@
 === Kognetiks Chatbot ===
 Contributors: Kognetiks
-Tags: chatbot, chatgpt, openai, nvidia, anthropic
+Tags: chat, chatbot, chatgpt, openai, ai chat
 Donate link: https://kognetiks.com/wordpress-plugins/donate/
 Tested up to: 6.8.3
-Stable tag: 2.3.7
+Stable tag: 2.3.8
 License: GPLv3 or later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
-Effortlessly add conversational AI to your WordPress site! Integrate AI Chat from leading AI vendors for powerful, responsive support and engagement.
+We make AI chat simple for WordPress. Add intelligent, conversational AI to your site in minutes - no coding required.
 
 == Description ==
 
-**Transform Your WordPress Site with the Kognetiks Chatbot**
+### 💬 **AI Chat Made Simple**
 
-The **Kognetiks Chatbot** is a feature-rich AI plugin that leverages OpenAI, Azure, NVIDIA, Anthropic, DeepSeek, and local AI servers to deliver an intelligent, conversational AI experience on your website. This plugin is ideal for businesses, educators, and bloggers who want to automate customer support, enhance user interaction, and provide personalized assistance in real-time.
+The **Kognetiks Chatbot** helps you turn your WordPress site into a smart, conversational experience - easily. Whether you want to answer customer questions, assist visitors, or showcase AI innovation, Kognetiks Chatbot makes it simple, secure, and scalable.
 
-🌟 **AI Platform Options**:
+**We make AI chat simple for WordPress.**
 
-* The **Kognetiks Chatbot** lets you choose the ideal AI Platform for your site with integration to a variety of AI platforms for flexible, powerful conversational capabilities.
+### 🚀 **Get Started Fast**
 
-* **OpenAI's ChatGPT API**: Engage visitors with natural, human-like responses for rich conversational experiences.
+Install the plugin, connect your preferred AI engine (OpenAI, NVIDIA, Anthropic, Mistral, DeepSeek, Azure, or JAN.AI), and start chatting. No complex setup. No developer required. Just plug, connect, and chat.
 
-* **Azure OpenAI's API**: Seamlessly integrate Azure OpenAI's API for advanced conversational capabilities.
+### 🧠 **Built for Every WordPress User**
 
-* **NVIDIA's NIM API**: Unlock advanced conversational abilities for a highly interactive chatbot.
+From bloggers and educators to small business owners and agencies, Kognetiks Chatbot helps you deliver engaging, real-time conversations that delight your visitors.
 
-* **Anthropic's API**: Seamlessly integrate Anthropic's API for cutting-edge conversational capabilities.
+### ✨ **Key Features**
 
-* **DeepSeek's API**: Enhance your chatbot with DeepSeek's API for advanced conversational features.
+* **Simple Setup** - Install, activate, and start chatting in minutes.
+* **Multiple AI Engines** - Choose OpenAI, NVIDIA, Anthropic, Mistral, DeepSeek, Azure, or run your own local JAN.AI server (no API fees, no external data transfer).
+* **Embedded or Floating Chat** - Place your chatbot anywhere using easy shortcodes.
+* **Knowledge Navigator** - Teach your chatbot your site’s content for smarter, context-aware answers.
+* **Custom Assistants** - Create specialized assistants for support, sales, education, or internal knowledge.
+* **Conversation Logging** - Review interactions, export chat logs, and improve user experience.
+* **Sentiment Analysis** - Gain insights into visitor sentiment and improve your chatbot's performance.
+* **Speech Recognition & Voice Replies** - Talk and listen for a natural AI chat experience.
+* **Multi-Language Ready** - Automatically adapts to your WordPress site’s language.
+* **Privacy & Security First** - Manage API keys safely and keep data secure.
 
-* **Mistral's API**: Leverage Mistral's audacious approach to artifical intelligence with cutting-edge technology available for all.
+### 🌐 **Why Choose Kognetiks Chatbot**
 
-* **Local Server**: Run AI models on your own server with JAN.AI's local server support for enhanced control and flexibility.
+* **Simple by Design** - Every feature is built for clarity and ease of use.  
+* **Works Everywhere** - Chatbot works on all devices, including mobile, tablet, and desktop.
+* **Flexible by Nature** - Works with leading AI engines and open-source models.  
+* **Trusted by Creators** - Designed for site owners, developers, and agencies who want to offer AI without complexity.  
+* **Powerful Yet Affordable** - Use APIs or local AI servers to control costs.  
 
+### 🧩 **We Make AI Chat Simple**
 
-🚀 **Exciting News: Local AI Support for Kognetiks Chatbot!**:
+Add intelligence, not complexity.
 
-Kognetiks Chatbot now offers seamless integration with local AI servers like JAN.AI, an open-source LLM solution, bringing powerful AI capabilities to your WordPress site—without the need for costly API subscriptions. This new feature allows you to deploy AI-driven conversations while keeping full control over your data and infrastructure.
+With Kognetiks Chatbot, your WordPress site becomes a smart, conversational hub that engages, informs, and supports - all with a few clicks.
 
-
-🔑 **Why Go Local?**
-
-* **Cost-Effective**: No ongoing API fees, reducing operational expenses.
-
-* **Privacy-Focused**: Your data stays on your own servers, ensuring security and compliance.
-
-* **Customizable**: Choose from various open-source models tailored to your needs.
-
-* **Fast & Responsive**: Local processing means quicker interactions and reduced latency.
-
-* **Full Control**: Manage your AI infrastructure independently for maximum flexibility.
-
-With Kognetiks Chatbot and JAN.AI, you can create dynamic conversational experiences while maintaining data sovereignty. Ideal for business websites, educational platforms, e-commerce sites, community forums, and knowledge bases, this integration empowers you to harness AI on your terms!
-
-🌟 Introducing the Sentential Context Model - **BETA FEATURE OFFERING**:
-
-The **Kognetiks Chatbot** plugin now includes a novel feature: the Sentential Context Model.
-
-This new **beta feature** allows the chatbot to generate intelligent responses by leveraging your website's content — no AI platform connection required.
-
-It's perfect for localized use or content-focused applications, this feature makes the chatbot more versatile than ever.
-
-
-🌟 **Key Features**:
-
-* **Advanced AI-Powered Conversations**: Utilize the latest AI Platform and Large Language Models (LLMs) to generate natural, human-like responses that engage and assist your visitors.
-
-* **Customizable Assistants**: Deploy virtually unlimited Assistants tailored to specific roles. Whether it's handling FAQs, managing bookings, or offering personalized recommendations, you can create and manage Assistants directly within the plugin.
-
-* **Embedded & Floating Chatbot Styles**: Choose how your chatbot interacts with visitors. Embed it on specific pages or have it float across your entire site. Use simple shortcodes to implement the style that best suits your design.
-
-* **Knowledge Navigator**: Boost chatbot accuracy with the Knowledge Navigator, which scans your website content and maps it for contextually relevant responses. This feature is enhanced with TF-IDF analysis, ensuring the chatbot delivers precise information.
-
-* **Multi-Model Support**: Beyond text, the Kognetiks Chatbot supports image generation with DALL-E and speech functions with Text-to-Speech (TTS) models, allowing for a richer, multimedia interaction experience.
-
-* **Conversation Logging**: Track and analyze user interactions with built-in conversation logging. This feature helps improve the chatbot’s performance and provides insights into user behavior.
-
-* **Personalized Avatars and Greetings**: Enhance engagement with custom avatars and greetings that reflect your brand’s personality. Use dynamic placeholders to greet users personally based on their WordPress profile.
-
-* **Customizable Buttons**: Direct users seamlessly to specific pages, forms, or contact links with customizable buttons integrated into the chatbot’s interface.
-
-* **Audience Segmentation**: Tailor the chatbot’s visibility with audience-specific settings. Choose to display the chatbot to all visitors, only logged-in users, or only new visitors.
-
-* **API Key Management & Security**: Securely manage your OpenAI API key directly within the plugin. Includes features for monitoring usage, setting limits, and regularly rotating keys for added security.
-
-* **Persistent Memory & Interaction Continuity**: The chatbot remembers previous conferring a seamless and continuous experience across different pages.
-
-* **Multi-Language Support**: Engage a global audience with multilingual support adjusting to the site’s language settings.
-
-🌟 **Why Choose the Kognetiks Chatbot?**
-
-* **Easy Integration**: Quickly set up the plugin and integrate with the AI Platform of your choice.
-
-* **Versatile Applications**: Perfect for customer support, lead generation, educational purposes, and more.
-
-* **Continuous Updates**: Benefit from regular updates that introduce new features and improve existing ones.
-
-🚀 **Ready to Transform Your WordPress Site?**
-
-Get started with the Kognetiks Chatbot today and elevate your website’s interaction with cutting-edge AI technology.
-
-Visit us at [Kognetiks.com](https://kognetiks.com/wordpress-plugins/kognetiks-chatbot/) for more information.
+Learn more at [Kognetiks.com](https://kognetiks.com/wordpress-plugins/kognetiks-chatbot/)
 
 == External Services ==
 
@@ -137,68 +89,37 @@ The **Kognetiks Chatbot** plugin relies on external AI services to provide chatb
 
 == Installation ==
 
-**Installing the Chatbot on Your WordPress Website**
+1. **Upload the Plugin**
+   - Go to *Plugins → Add New → Upload Plugin*.
+   - Upload the `chatbot-chatgpt.zip` file and click **Install Now**.
 
-Embark on a journey to elevate your website's interactivity with the Chatbot plugin. Here's how to get started:
+2. **Activate**
+   - Click **Activate Plugin** when installation completes.
 
-1. **Plugin Upload**
-   - Begin by downloading the 'chatbot-chatgpt' plugin folder.
-   - Navigate to your WordPress website's dashboard.
-   - Click on 'Plugins' and select 'Add New'.
-   - Choose the 'Upload Plugin' option at the top of the page.
-   - Upload the 'chatbot-chatgpt' folder and click 'Install Now'.
+3. **Connect Your AI Engine**
+   - In *Settings → Kognetiks Chatbot*, choose an AI platform and enter your API key (OpenAI, NVIDIA, Anthropic, DeepSeek, Mistral, or Azure).  
+   - Or connect to a local AI server like JAN.AI - no API key needed.
 
-2. **Plugin Activation**
-   - Once the installation is complete, activate the plugin by clicking 'Activate Plugin'.
+4. **Add to Your Site**
+   - Use the shortcode `[chatbot]` or `[chatbot style=floating]` to add AI chat anywhere.  
+   - For embedded chat, use `[chatbot style=embedded]`.
 
-3. **API Key Configuration**
-   - After activation, head to 'Settings > General' in your dashboard.
-   - Choose the AI Platform you wish to use (OpenAI, NVIDIA, Anthropic, DeepSeek, or Mistral).
-   - Obtain an API key from [OpenAI API Keys](https://platform.openai.com/account/api-keys), [NVIDIA API Keys](https://developer.nvidia.com/nim), [Anthropic API Keys](https://www.anthropic.com/), [DeepSeek API Keys](https://platform.deepseek.com/sign_in), or [Mistral API Keys](https://console.mistral.ai/api-keys).
-
-4. **Customizing Your Chatbot**
-   - In the same settings area, tailor the chatbot's appearance and functionality to match your site's style and your specific needs.
-
-5. **Embedding the Chatbot**
-   - You can add the chatbot to any page, footer, or sidebar of your theme.
-   - Use the shortcode `[chatbot]` for a standard chatbot.
-   - For a floating chatbot, use `[chatbot style=floating]`.
-   - If you prefer an embedded chatbot, use `[chatbot style=embedded]`.
-
-6. **Knowledge Navigator Setup**
-   - To fully utilize the capabilities of Chatbot, go back to 'Settings > Chatbot' and click on the 'Knowledge Navigator' tab.
-   - Initiate a site scan to allow the Knowledge Navigator to map and understand your site's content.
-
-7. **Scheduling Knowledge Navigator**
-   - Opt for hourly, daily, or weekly scans through the Knowledge Navigator to ensure the chatbot stays updated with your latest content.
+5. **Teach Your Chatbot**
+   - Use the **Knowledge Navigator** to scan your site and make responses context-aware.
 
 == Frequently Asked Questions ==
 
-**Plugin Support**
+**Does it require coding?**  
+No. Setup is point-and-click simple.
 
-Please visit [https://kognetiks.com/plugin-support/](https://kognetiks.com/plugin-support/).
+**Can I use it without OpenAI?**  
+Yes. You can use NVIDIA, Anthropic, Mistral, DeepSeek, Azure, or even run your own local AI server like JAN.AI.
 
-**How do I get an API key?**
+**Can I customize the chatbot look?**  
+Absolutely. You can personalize greetings, avatars, colors, and layout to match your brand.
 
-Sign up at [OpenAI API Keys]((https://platform.openai.com/account/api-keys)), [NVIDIA API Keys](https://developer.nvidia.com/nim), [Anthropic API Keys](https://www.anthropic.com/), [DeepSeek API Keys](https://platform.deepseek.com/sign_in), or [Mistral API Keys](https://console.mistral.ai/api-keys) to obtain your API key. This key is necessary to use the plugin.
-
-If you are using the JAN.AI local server, see [JAN.AI](https://jan.ai/) for more information and an API key may not be required for open-source models.
-
-**Can I customize the chatbot's appearance?**
-
-Yes, the chatbot’s appearance can be fully customized through CSS or via the plugin’s settings page. You can also personalize the chatbot’s name, greetings, and even choose from different avatars or supply your own avatar image.
-
-**Does the chatbot support multiple languages?**
-
-Yes, the Kognetiks Chatbot supports multiple languages, allowing you to cater to a diverse audience. Set your preferred language in WordPress, and the chatbot will adapt accordingly.
-
-**What models does the plugin support?**
-
-The plugin supports AI API access to leading AI platforms, including OpenAI, Azure, Anthropic, DeepSeek, Mistral and local AI server like JAN.AI.
-
-== Your Journey Towards an Interactive Website Begins! ==
-
-With the Kognetiks Chatbot installed, you're now equipped to offer a more dynamic, engaging, and responsive experience to your website visitors.
+**Is it GDPR compliant?**  
+Yes. You control which AI engine processes data, and local AI options keep all data on your server.
 
 == Disclaimer ==
 
@@ -232,6 +153,10 @@ WordPress, OpenAI, ChatGPT, NVIDIA, NIM, Anthropic, Claude, DeepSeek, Mistral, A
 24. Chatbot Setting - Support
 
 == Changelog ==
+
+= 2.3.8 - Released TBD =
+
+* **Bug Fixes**: Resolved minor issues and bugs identified after release of version 2.3.7.
 
 = 2.3.7 - Released 2025-11-07 =
 
@@ -419,7 +344,7 @@ WordPress, OpenAI, ChatGPT, NVIDIA, NIM, Anthropic, Claude, DeepSeek, Mistral, A
 * **Improved Shortcode Usage**: Tips for optimal placement and usage of the `[chatbot assistant="Common Name"]` shortcode.
 * **Customizable Assistant Attributes**: Tailor each Assistant's settings such as Styling, Target Audience, Voice, Allow File Uploads, Allow Transcript Downloads, Show Assistant Name, Initial Greeting, Subsequent Greeting, Placeholder Prompt, and Additional Instructions.
 * **Support Tab**: Reverted the "Support" tab to correctly display the plugin's support documentation overview.
-* **Embedded Chatbot Formatting Updated**: Added a closing </div> tag to the embedded chatbot to ensure proper formatting.
+* **Embedded Chatbot Formatting Updated**: Added a closing ```</div>``` tag to the embedded chatbot to ensure proper formatting.
 * **Force Page Reload on Conversation Cleared**: Added an option to force a page reload when the conversation is cleared.
 * **Knowledge Navigator Analysis**: Moved the Knowledge Navigator Analysis for export to the bottom of the Knowledge Navigator tab.
 * **Custom Buttons Expanded**: Now supports up to four custom buttons, on floating only, embedded only, or on both chatbot styles.
