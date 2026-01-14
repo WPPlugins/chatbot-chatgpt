@@ -4,7 +4,7 @@
  * Plugin Name: Kognetiks Chatbot
  * Plugin URI:  https://github.com/kognetiks/kognetiks-chatbot
  * Description: This simple plugin adds an AI powered chatbot to your WordPress website.
- * Version:     2.4.1
+ * Version:     2.4.2
  * Author:      Kognetiks.com
  * Author URI:  https://www.kognetiks.com
  * License:     GPLv3 or later
@@ -23,7 +23,7 @@
  * along with Kognetiks Chatbot. If not, see https://www.gnu.org/licenses/gpl-3.0.html.
  * 
  * @package chatbot-chatgpt
- * @version 2.4.1
+ * @version 2.4.2
  * @author Kognetiks.com
  */
 if ( !defined( 'ABSPATH' ) ) {
@@ -75,7 +75,7 @@ if ( function_exists( 'chatbot_chatgpt_freemius' ) ) {
     ob_start();
     // Plugin version
     global $chatbot_chatgpt_plugin_version;
-    $chatbot_chatgpt_plugin_version = '2.4.1';
+    $chatbot_chatgpt_plugin_version = '2.4.2';
     // Plugin directory path
     global $chatbot_chatgpt_plugin_dir_path;
     $chatbot_chatgpt_plugin_dir_path = plugin_dir_path( __FILE__ );
@@ -335,33 +335,111 @@ if ( function_exists( 'chatbot_chatgpt_freemius' ) ) {
     // require_once plugin_dir_path(__FILE__) . 'includes/insights/scoring-models/sentiment-analysis.php';
     // require_once plugin_dir_path(__FILE__) . 'includes/insights/utilities.php';
     // require_once plugin_dir_path(__FILE__) . 'includes/insights/globals.php';
-    // Include Insights library - Premium Only
-    if ( function_exists( 'chatbot_chatgpt_freemius' ) && chatbot_chatgpt_freemius()->can_use_premium_code__premium_only() && chatbot_chatgpt_freemius()->is_plan( 'Premium' ) ) {
-        require_once plugin_dir_path( __FILE__ ) . 'includes/insights/scoring-models/sentiment-analysis.php';
-        require_once plugin_dir_path( __FILE__ ) . 'includes/insights/automated-emails.php';
-        require_once plugin_dir_path( __FILE__ ) . 'includes/insights/chatbot-insights.php';
-        require_once plugin_dir_path( __FILE__ ) . 'includes/insights/globals.php';
-        require_once plugin_dir_path( __FILE__ ) . 'includes/insights/insights-settings.php';
-        require_once plugin_dir_path( __FILE__ ) . 'includes/insights/languages/en_US.php';
-        require_once plugin_dir_path( __FILE__ ) . 'includes/insights/utilities.php';
-        add_action( 'admin_init', function () {
-            if ( isset( $_POST['chatbot_chatgpt_insights_action'] ) && $_POST['chatbot_chatgpt_insights_action'] === 'period_filter' && isset( $_POST['chatbot_chatgpt_insights_period_filter_nonce'] ) && wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['chatbot_chatgpt_insights_period_filter_nonce'] ) ), 'chatbot_chatgpt_insights_period_filter_action' ) ) {
-                // Handle the period filter logic here
-                // e.g., set a transient, update an option, or set a global variable
-                // Then redirect back to the settings page to prevent resubmission
-                $selected_period = ( isset( $_POST['chatbot_chatgpt_insights_period_filter'] ) ? sanitize_text_field( wp_unslash( $_POST['chatbot_chatgpt_insights_period_filter'] ) ) : 'Today' );
-                // Store in a transient or option, or pass as needed
-                set_transient( 'chatbot_chatgpt_selected_period', $selected_period, 60 * 5 );
-                wp_redirect( admin_url( 'admin.php?page=chatbot-chatgpt&tab=insights' ) );
-                exit;
+    /**
+     * Dynamically load Insights files when premium status is detected
+     * This function can be called on-demand to load Insights files after plan upgrades
+     * 
+     * NOTE: Uses chatbot_chatgpt_is_premium() which follows Freemius best practices.
+     * 
+     * @return bool True if files were loaded, false otherwise
+     * @since 2.4.2
+     */
+    function chatbot_chatgpt_load_insights_files() {
+        // Check if files are already loaded
+        if ( function_exists( 'kognetiks_insights_settings_page' ) ) {
+            return true;
+        }
+        // Check if user has premium access using the centralized helper function
+        // This follows Freemius best practices
+        if ( !function_exists( 'chatbot_chatgpt_is_premium' ) ) {
+            return false;
+        }
+        $has_premium_access = chatbot_chatgpt_is_premium();
+        // Load files if user has premium access
+        if ( $has_premium_access ) {
+            $plugin_dir = plugin_dir_path( __FILE__ );
+            $insights_files = array(
+                'includes/insights/scoring-models/sentiment-analysis.php',
+                'includes/insights/automated-emails.php',
+                'includes/insights/chatbot-insights.php',
+                'includes/insights/globals.php',
+                'includes/insights/insights-settings.php',
+                'includes/insights/languages/en_US.php',
+                'includes/insights/utilities.php'
+            );
+            foreach ( $insights_files as $file ) {
+                $file_path = $plugin_dir . $file;
+                if ( file_exists( $file_path ) ) {
+                    require_once $file_path;
+                }
             }
+            // Register admin_init action for period filter if not already registered
+            if ( !has_action( 'admin_init', 'chatbot_chatgpt_insights_period_filter_handler' ) ) {
+                add_action( 'admin_init', 'chatbot_chatgpt_insights_period_filter_handler' );
+            }
+            return true;
+        }
+        return false;
+    }
+
+    /**
+     * Handle Insights period filter form submission
+     * 
+     * @since 2.4.2
+     */
+    function chatbot_chatgpt_insights_period_filter_handler() {
+        if ( isset( $_POST['chatbot_chatgpt_insights_action'] ) && $_POST['chatbot_chatgpt_insights_action'] === 'period_filter' && isset( $_POST['chatbot_chatgpt_insights_period_filter_nonce'] ) && wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['chatbot_chatgpt_insights_period_filter_nonce'] ) ), 'chatbot_chatgpt_insights_period_filter_action' ) ) {
+            // Handle the period filter logic here
+            $selected_period = ( isset( $_POST['chatbot_chatgpt_insights_period_filter'] ) ? sanitize_text_field( wp_unslash( $_POST['chatbot_chatgpt_insights_period_filter'] ) ) : 'Today' );
+            // Store in a transient or option, or pass as needed
+            set_transient( 'chatbot_chatgpt_selected_period', $selected_period, 60 * 5 );
+            wp_redirect( admin_url( 'admin.php?page=chatbot-chatgpt&tab=insights' ) );
+            exit;
+        }
+    }
+
+    // Include Insights library - Premium Only (at plugin init)
+    // Check for premium access including trial status (trial users should have premium access)
+    if ( function_exists( 'chatbot_chatgpt_is_premium' ) && chatbot_chatgpt_is_premium() ) {
+        chatbot_chatgpt_load_insights_files();
+    } elseif ( function_exists( 'chatbot_chatgpt_freemius' ) ) {
+        // Fallback: use same logic as chatbot_chatgpt_is_premium()
+        $fs = chatbot_chatgpt_freemius();
+        if ( is_object( $fs ) ) {
+            // Detect whether we are running inside the premium build
+            $running_premium_build = false;
+            if ( method_exists( $fs, 'is__premium_only' ) ) {
+                $running_premium_build = $fs->is__premium_only();
+            }
+            // Check if paying
+            if ( method_exists( $fs, 'is_paying' ) && $fs->is_paying() ) {
+                chatbot_chatgpt_load_insights_files();
+            } elseif ( method_exists( $fs, 'has_active_valid_license' ) && $fs->has_active_valid_license() ) {
+                chatbot_chatgpt_load_insights_files();
+            } elseif ( method_exists( $fs, 'is_trial' ) && $fs->is_trial() && $running_premium_build ) {
+                chatbot_chatgpt_load_insights_files();
+            }
+        }
+    }
+    // Handle plan changes and premium activation - Ver 2.4.2
+    // This ensures Insights files are loaded after plan upgrades
+    add_action( 'fs_after_account_plan_sync_chatbot-chatgpt', function () {
+        // When plan is synced, try to load Insights files if premium status is detected
+        chatbot_chatgpt_load_insights_files();
+    }, 10 );
+    add_action( 'fs_after_license_change_chatbot-chatgpt', function () {
+        // When license changes, try to load Insights files if premium status is detected
+        chatbot_chatgpt_load_insights_files();
+    }, 10 );
+    // Also hook into Freemius after_premium_version_activation if available
+    if ( function_exists( 'chatbot_chatgpt_freemius' ) ) {
+        chatbot_chatgpt_freemius()->add_action( 'after_premium_version_activation', function () {
+            chatbot_chatgpt_load_insights_files();
         } );
     }
     // Include necessary files - Widgets - Ver 2.1.3
     require_once plugin_dir_path( __FILE__ ) . 'widgets/chatbot-manage-widget-logs.php';
     // Log the User ID and Session ID - Ver 2.0.6 - 2024 07 11
-    // back_trace( 'NOTICE', '$user_id: ' . $user_id);
-    // back_trace( 'NOTICE', '$session_id: ' . $session_id);
     // Check for Upgrades - Ver 1.7.7
     if ( !esc_attr( get_option( 'chatbot_chatgpt_upgraded' ) ) ) {
         chatbot_chatgpt_upgrade();
@@ -404,7 +482,6 @@ if ( function_exists( 'chatbot_chatgpt_freemius' ) ) {
                 $model = 'gpt-4-1106-preview';
                 update_option( 'chatbot_chatgpt_model_choice', $model );
                 // DIAG - Diagnostics
-                // back_trace( 'NOTICE', 'Model upgraded: ' . $model);
             } elseif ( empty( $model ) ) {
                 $model = 'gpt-4-1106-preview';
             }
@@ -413,7 +490,6 @@ if ( function_exists( 'chatbot_chatgpt_freemius' ) ) {
                 $voice = 'alloy';
                 update_option( 'chatbot_chatgpt_voice_option', $voice );
                 // DIAG - Diagnostics
-                // back_trace( 'NOTICE', 'Voice upgraded: ' . $voice);
             }
             break;
         case 'Azure OpenAI':
@@ -443,7 +519,6 @@ if ( function_exists( 'chatbot_chatgpt_freemius' ) ) {
                 $model = 'gpt-4-1106-preview';
                 update_option( 'chatbot_azure_model_choice', $model );
                 // DIAG - Diagnostics
-                // back_trace( 'NOTICE', 'Model upgraded: ' . $model);
             } elseif ( empty( $model ) ) {
                 $model = 'gpt-4-1106-preview';
             }
@@ -455,7 +530,6 @@ if ( function_exists( 'chatbot_chatgpt_freemius' ) ) {
             //     $voice = 'alloy';
             //     update_option('chatbot_azure_voice_option', $voice);
             //     // DIAG - Diagnostics
-            //     // back_trace( 'NOTICE', 'Voice upgraded: ' . $voice);
             // }
             break;
         case 'NVIDIA':
@@ -485,7 +559,6 @@ if ( function_exists( 'chatbot_chatgpt_freemius' ) ) {
                 $model = 'nvidia/llama-3.1-nemotron-51b-instruct';
                 update_option( 'chatbot_nvidia_model_choice', $model );
                 // DIAG - Diagnostics
-                // back_trace( 'NOTICE', 'Model upgraded: ' . $model);
             } elseif ( empty( $model ) ) {
                 $model = 'nvidia/llama-3.1-nemotron-51b-instruct';
             }
@@ -523,7 +596,6 @@ if ( function_exists( 'chatbot_chatgpt_freemius' ) ) {
                 $model = 'claude-3-5-sonnet-latest';
                 update_option( 'chatbot_anthropic_model_choice', $model );
                 // DIAG - Diagnostics
-                // back_trace( 'NOTICE', 'Model upgraded: ' . $model);
             } elseif ( empty( $model ) ) {
                 $model = 'claude-3-5-sonnet-latest';
             }
@@ -561,7 +633,6 @@ if ( function_exists( 'chatbot_chatgpt_freemius' ) ) {
                 $model = 'deepseek-chat';
                 update_option( 'chatbot_deepseek_model_choice', $model );
                 // DIAG - Diagnostics
-                // back_trace( 'NOTICE', 'Model upgraded: ' . $model);
             } elseif ( empty( $model ) ) {
                 $model = 'deepseek-chat';
             }
@@ -599,7 +670,6 @@ if ( function_exists( 'chatbot_chatgpt_freemius' ) ) {
                 $model = 'mistral-small-latest';
                 update_option( 'chatbot_mistral_model_choice', $model );
                 // DIAG - Diagnostics
-                // back_trace( 'NOTICE', 'Model upgraded: ' . $model);
             } elseif ( empty( $model ) ) {
                 $model = 'mistral-small-latest';
             }
@@ -637,7 +707,6 @@ if ( function_exists( 'chatbot_chatgpt_freemius' ) ) {
                 $model = 'gemini-2.0-flash';
                 update_option( 'chatbot_google_model_choice', $model );
                 // DIAG - Diagnostics
-                // back_trace( 'NOTICE', 'Model upgraded: ' . $model);
             } elseif ( empty( $model ) ) {
                 $model = 'gemini-2.0-flash';
             }
@@ -675,7 +744,6 @@ if ( function_exists( 'chatbot_chatgpt_freemius' ) ) {
                 $model = 'markov-chain-flask';
                 update_option( 'chatbot_markov_chain_model_choice', $model );
                 // DIAG - Diagnostics
-                // back_trace( 'NOTICE', 'Model upgraded: ' . $model);
             } elseif ( empty( $model ) ) {
                 $model = 'markov-chain-flask';
             }
@@ -713,7 +781,6 @@ if ( function_exists( 'chatbot_chatgpt_freemius' ) ) {
                 $model = 'sentential-context-model';
                 update_option( 'chatbot_transformer_model_choice', $model );
                 // DIAG - Diagnostics
-                // back_trace( 'NOTICE', 'Model upgraded: ' . $model);
             } elseif ( empty( $model ) ) {
                 $model = 'sentential-context-model';
             }
@@ -726,7 +793,6 @@ if ( function_exists( 'chatbot_chatgpt_freemius' ) ) {
             break;
         case 'Local Server':
             // DIAG - Diagnostics
-            // back_trace( 'NOTICE', '$chatbot_ai_platform_choice: ' . $chatbot_ai_platform_choice);
             update_option( 'chatbot_ai_platform_choice', 'Local Server' );
             $chatbot_chatgpt_api_enabled = 'No';
             update_option( 'chatbot_chatgpt_api_enabled', 'No' );
@@ -753,7 +819,6 @@ if ( function_exists( 'chatbot_chatgpt_freemius' ) ) {
                 $model = 'llama3.2-3b-instruct';
                 update_option( 'chatbot_local_model_choice', $model );
                 // DIAG - Diagnostics
-                // back_trace( 'NOTICE', 'Model upgraded: ' . $model);
             } elseif ( empty( $model ) ) {
                 $model = 'llama3.2-3b-instruct';
             }
@@ -789,7 +854,6 @@ if ( function_exists( 'chatbot_chatgpt_freemius' ) ) {
                 $model = 'gpt-4-1106-preview';
                 update_option( 'chatbot_chatgpt_model_choice', $model );
                 // DIAG - Diagnostics
-                // back_trace( 'NOTICE', 'Model upgraded: ' . $model);
             } elseif ( empty( $model ) ) {
                 $model = 'gpt-4-1106-preview';
             }
@@ -798,7 +862,6 @@ if ( function_exists( 'chatbot_chatgpt_freemius' ) ) {
                 $voice = 'alloy';
                 update_option( 'chatbot_chatgpt_voice_option', $voice );
                 // DIAG - Diagnostics
-                // back_trace( 'NOTICE', 'Voice upgraded: ' . $voice);
             }
             break;
     }
@@ -810,18 +873,12 @@ if ( function_exists( 'chatbot_chatgpt_freemius' ) ) {
     if ( $chatbot_ai_platform_choice == 'OpenAI' ) {
         $chatbot_chatgpt_allow_file_uploads = esc_attr( get_option( 'chatbot_chatgpt_allow_file_uploads', 'No' ) );
         // DIAG - Diagnostics - Ver 2.2.6
-        // back_trace( 'NOTICE', '$chatbot_ai_platform_choice: ' . $chatbot_ai_platform_choice);
-        // back_trace( 'NOTICE', '$chatbot_chatgpt_allow_file_uploads: ' . $chatbot_chatgpt_allow_file_uploads);
     } elseif ( $chatbot_ai_platform_choice == 'Azure OpenAI' ) {
         $chatbot_chatgpt_allow_file_uploads = esc_attr( get_option( 'chatbot_azure_allow_file_uploads', 'No' ) );
         // DIAG - Diagnostics - Ver 2.2.6
-        // back_trace( 'NOTICE', '$chatbot_ai_platform_choice: ' . $chatbot_ai_platform_choice);
-        // back_trace( 'NOTICE', '$chatbot_chatgpt_allow_file_uploads: ' . $chatbot_chatgpt_allow_file_uploads);
     } else {
         $chatbot_chatgpt_allow_file_uploads = esc_attr( get_option( 'chatbot_chatgpt_allow_file_uploads', 'No' ) );
         // DIAG - Diagnostics - Ver 2.2.6
-        // back_trace( 'NOTICE', '$chatbot_ai_platform_choice: ' . $chatbot_ai_platform_choice);
-        // back_trace( 'NOTICE', '$chatbot_chatgpt_allow_file_uploads: ' . $chatbot_chatgpt_allow_file_uploads);
     }
     // Suppress Notices on/off setting can be found on the Settings tab - Ver 1.6.5
     global $chatbot_chatgpt_suppress_notices;
@@ -917,8 +974,6 @@ if ( function_exists( 'chatbot_chatgpt_freemius' ) ) {
         if ( empty( $user_id ) || $user_id == 0 ) {
             $user_id = $session_id;
         }
-        // back_trace( 'NOTICE', '$user_id: ' . $user_id);
-        // back_trace( 'NOTICE', '$session_id: ' . $session_id);
         // Check if the $kchat_settings array is empty
         if ( !$kchat_settings || !is_array( $kchat_settings ) ) {
             $kchat_settings = [];
@@ -944,21 +999,12 @@ if ( function_exists( 'chatbot_chatgpt_freemius' ) ) {
             'nonce_timestamp'          => time() * 1000,
         ) );
         // DIAG - Diagnostics - Ver 1.8.6
-        // back_trace( 'NOTICE', '$user_id: ' . $user_id);
-        // back_trace( 'NOTICE', '$page_id: ' . $page_id);
-        // back_trace( 'NOTICE', '$session_id: ' . $session_id);
-        // back_trace( 'NOTICE', '$thread_id: ' . $thread_id);
-        // back_trace( 'NOTICE', '$assistant_id: ' . $assistant_id);
-        // back_trace( 'NOTICE', '$additional_instructions: ' . $additional_instructions);
-        // back_trace( 'NOTICE', '$model: ' . $model);
         // Set visitor and logged in user limits - Ver 2.0.1
         if ( is_user_logged_in() ) {
-            // back_trace( 'NOTICE', 'User is logged in');
             $kchat_settings['chatbot_chatgpt_message_limit_setting'] = esc_attr( get_option( 'chatbot_chatgpt_user_message_limit_setting', '999' ) );
             $kchat_settings['chatbot_chatgpt_message_limit_period_setting'] = esc_attr( get_option( 'chatbot_chatgpt_user_message_limit_period_setting', 'Lifetime' ) );
             $kchat_settings['chatbot_chatgpt_display_message_count'] = esc_attr( get_option( 'chatbot_chatgpt_display_message_count', 'No' ) );
         } else {
-            // back_trace( 'NOTICE', 'User is NOT logged in');
             $kchat_settings['chatbot_chatgpt_message_limit_setting'] = esc_attr( get_option( 'chatbot_chatgpt_visitor_message_limit_setting', '999' ) );
             $kchat_settings['chatbot_chatgpt_message_limit_period_setting'] = esc_attr( get_option( 'chatbot_chatgpt_visitor_message_limit_period_setting', 'Lifetime' ) );
             $kchat_settings['chatbot_chatgpt_display_message_count'] = esc_attr( get_option( 'chatbot_chatgpt_display_message_count', 'No' ) );
@@ -1157,7 +1203,6 @@ if ( function_exists( 'chatbot_chatgpt_freemius' ) ) {
         $assistant_id
     ) {
         // DIAG - Diagnostics - Ver 2.3.4
-        // back_trace( 'NOTICE', 'Processing queue - user_id: ' . $user_id . ', page_id: ' . $page_id . ', session_id: ' . $session_id . ', assistant_id: ' . $assistant_id);
         $queue_status = chatbot_chatgpt_get_queue_status(
             $user_id,
             $page_id,
@@ -1165,7 +1210,6 @@ if ( function_exists( 'chatbot_chatgpt_freemius' ) ) {
             $assistant_id
         );
         // DIAG - Diagnostics - Ver 2.3.4
-        // back_trace( 'NOTICE', 'Queue status - has_messages: ' . ($queue_status['has_messages'] ? 'Yes' : 'No') . ', count: ' . $queue_status['count']);
         if ( !$queue_status['has_messages'] ) {
             return false;
         }
@@ -1182,13 +1226,11 @@ if ( function_exists( 'chatbot_chatgpt_freemius' ) ) {
         $conv_lock = 'chatgpt_conv_lock_' . wp_hash( $assistant_id . '|' . $user_id . '|' . $page_id . '|' . $session_id );
         set_transient( $conv_lock, true, 60 );
         // DIAG - Diagnostics - Ver 2.3.4
-        // back_trace( 'NOTICE', 'Set queue lock - Lock key: ' . $conv_lock);
         // Process the message using the existing logic
         $response = chatbot_chatgpt_process_queued_message( $message_data );
         // Clear conversation lock
         delete_transient( $conv_lock );
         // DIAG - Diagnostics - Ver 2.3.4
-        // back_trace( 'NOTICE', 'Cleared queue lock - Lock key: ' . $conv_lock);
         // Recursively process the next message in queue
         chatbot_chatgpt_process_queue(
             $user_id,
@@ -1376,87 +1418,71 @@ if ( function_exists( 'chatbot_chatgpt_freemius' ) ) {
         if ( $chatbot_chatgpt_assistant_alias == 'original' ) {
             $use_assistant_id = 'No';
             // DIAG - Diagnostics - Ver 2.3.6
-            // back_trace( 'NOTICE' , 'Using Original ChatGPT - $chatbot_chatgpt_assistant_alias: ' . $chatbot_chatgpt_assistant_alias);
         } elseif ( $chatbot_chatgpt_assistant_alias == 'primary' ) {
             $assistant_id = esc_attr( get_option( 'assistant_id' ) );
             $use_assistant_id = 'Yes';
             // DIAG - Diagnostics - Ver 2.3.6
-            // back_trace( 'NOTICE' , 'Using Primary Assistant - $assistant_id: ' .  $assistant_id);
             // Check if the GPT Assistant ID is blank, null, or "Please provide the GPT Assistant ID."
             if ( empty( $assistant_id ) || $assistant_id == "Please provide the Assistant Id." ) {
                 // Primary assistant_id not set
                 $chatbot_chatgpt_assistant_alias = 'original';
                 $use_assistant_id = 'No';
                 // DIAG - Diagnostics - Ver 2.3.6
-                // back_trace( 'NOTICE' ,'Falling back to ChatGPT API - $assistant_id: ' . $assistant_id );
             }
         } elseif ( $chatbot_chatgpt_assistant_alias == 'alternate' ) {
             $assistant_id = esc_attr( get_option( 'chatbot_chatgpt_assistant_id_alternate' ) );
             $use_assistant_id = 'Yes';
             // DIAG - Diagnostics - Ver 2.3.6
-            // back_trace( 'NOTICE' , 'Using Alternate Assistant - $assistant_id: ' .  $assistant_id);
             // Check if the GPT Assistant ID is blank, null, or "Please provide the GPT Assistant ID."
             if ( empty( $assistant_id ) || $assistant_id == "Please provide the Assistant Id." ) {
                 /// Alternate assistant_id not set
                 $chatbot_chatgpt_assistant_alias = 'original';
                 $use_assistant_id = 'No';
                 // DIAG - Diagnostics - Ver 2.3.6
-                // back_trace( 'NOTICE' ,'Falling back to ChatGPT API - $assistant_id: ' . $assistant_id );
             }
         } elseif ( str_starts_with( $assistant_id, 'asst_' ) ) {
             $chatbot_chatgpt_assistant_alias = $assistant_id;
             // Belt & Suspenders
             $use_assistant_id = 'Yes';
             // DIAG - Diagnostics - Ver 2.3.6
-            // back_trace( 'NOTICE' ,'Assistant ID pass as a parameter - $assistant_id: ' . $assistant_id );
         } elseif ( str_starts_with( $assistant_id, 'ag:' ) ) {
             $chatbot_chatgpt_assistant_alias = $assistant_id;
             // Belt & Suspenders
             $use_assistant_id = 'Yes';
             // DIAG - Diagnostics - Ver 2.3.6
-            // back_trace( 'NOTICE' ,'MISTRAL: Agent ID pass as a parameter - $assistant_id: ' . $assistant_id );
         } elseif ( str_starts_with( $assistant_id, 'websearch' ) ) {
             $chatbot_chatgpt_assistant_alias = $assistant_id;
             // Belt & Suspenders
             $use_assistant_id = 'Yes';
             // DIAG - Diagnostics - Ver 2.3.6
-            // back_trace( 'NOTICE' ,'MISTRAL: Websearch ID pass as a parameter - $assistant_id: ' . $assistant_id );
         } else {
             // Reference GPT Assistant IDs directly - Ver 1.7.3
             // Check both $chatbot_chatgpt_assistant_alias and $assistant_id - Ver 2.3.6
             if ( !empty( $chatbot_chatgpt_assistant_alias ) && (str_starts_with( $chatbot_chatgpt_assistant_alias, 'asst_' ) || str_starts_with( $chatbot_chatgpt_assistant_alias, 'ag:' ) || str_starts_with( $chatbot_chatgpt_assistant_alias, 'websearch' )) ) {
                 // DIAG - Diagnostics - Ver 2.3.6
-                // back_trace( 'NOTICE', 'Using GPT Assistant ID from alias: ' . $chatbot_chatgpt_assistant_alias);
                 // Override the $assistant_id with the GPT Assistant ID
                 $assistant_id = $chatbot_chatgpt_assistant_alias;
                 $use_assistant_id = 'Yes';
                 // DIAG - Diagnostics - Ver 2.3.6
-                // back_trace( 'NOTICE' , 'ALERT: Using $assistant_id ' . $assistant_id);
             } elseif ( !empty( $assistant_id ) && (str_starts_with( $assistant_id, 'asst_' ) || str_starts_with( $assistant_id, 'ag:' ) || str_starts_with( $assistant_id, 'websearch' )) ) {
                 // Check $assistant_id directly if $chatbot_chatgpt_assistant_alias is empty - Ver 2.3.6
                 // DIAG - Diagnostics - Ver 2.3.6
-                // back_trace( 'NOTICE', 'Using GPT Assistant ID from assistant_id: ' . $assistant_id);
                 // Set the alias to match the assistant_id
                 $chatbot_chatgpt_assistant_alias = $assistant_id;
                 $use_assistant_id = 'Yes';
                 // DIAG - Diagnostics - Ver 2.3.6
-                // back_trace( 'NOTICE' , 'ALERT: Using $assistant_id ' . $assistant_id);
             } else {
                 // DIAG - Diagnostics - Ver 2.3.6
-                // back_trace( 'NOTICE', 'Using ChatGPT API: ' . $chatbot_chatgpt_assistant_alias);
                 // Override the $use_assistant_id and set it to 'No'
                 $use_assistant_id = 'No';
                 // DIAG - Diagnostics - Ver 2.3.6
-                // back_trace( 'NOTICE' , 'ALERT: Falling back to ChatGPT API');
             }
         }
         // Process the message based on platform and use_assistant_id - Ver 2.3.6
         // DIAG - Diagnostics - Ver 2.3.6
-        // back_trace( 'NOTICE', 'Processing queued message - Platform: ' . $chatbot_ai_platform_choice . ', use_assistant_id: ' . $use_assistant_id);
         // Check if we should use assistant_id or regular API
         if ( $use_assistant_id == 'Yes' && $chatbot_ai_platform_choice == 'OpenAI' ) {
             // DIAG - Diagnostics - Ver 2.3.6
-            // back_trace( 'NOTICE', 'Calling OpenAI Assistant API for queued message');
             $response = chatbot_chatgpt_custom_gpt_call_api(
                 $api_key,
                 $message,
@@ -1469,7 +1495,6 @@ if ( function_exists( 'chatbot_chatgpt_freemius' ) ) {
             );
         } elseif ( $use_assistant_id == 'Yes' && $chatbot_ai_platform_choice == 'Azure OpenAI' ) {
             // DIAG - Diagnostics - Ver 2.3.6
-            // back_trace( 'NOTICE', 'Calling Azure OpenAI Assistant API for queued message');
             $response = chatbot_azure_custom_gpt_call_api(
                 $api_key,
                 $message,
@@ -1482,7 +1507,6 @@ if ( function_exists( 'chatbot_chatgpt_freemius' ) ) {
             );
         } elseif ( $use_assistant_id == 'Yes' && $chatbot_ai_platform_choice == 'Mistral' ) {
             // DIAG - Diagnostics - Ver 2.3.6
-            // back_trace( 'NOTICE', 'Calling Mistral Agent API for queued message');
             $response = chatbot_mistral_agent_call_api(
                 $api_key,
                 $message,
@@ -1735,7 +1759,6 @@ if ( function_exists( 'chatbot_chatgpt_freemius' ) ) {
         $api_key = '';
         $chatbot_ai_platform_choice = esc_attr( get_option( 'chatbot_ai_platform_choice', 'OpenAI' ) );
         // DIAG - Diagnostics - Ver 2.2.1
-        // back_trace( 'NOTICE', '$chatbot_ai_platform_choice: ' . $chatbot_ai_platform_choice);
         switch ( $chatbot_ai_platform_choice ) {
             case 'OpenAI':
                 $api_key = esc_attr( get_option( 'chatbot_chatgpt_api_key' ) );
@@ -1745,7 +1768,6 @@ if ( function_exists( 'chatbot_chatgpt_freemius' ) ) {
                 $kchat_settings['chatbot_chatgpt_model'] = $model;
                 $kchat_settings['model'] = $model;
                 // DIAG - Diagnostics - Ver 2.1.8
-                // back_trace( 'NOTICE', '$model: ' . $model);
                 break;
             case 'Azure OpenAI':
                 $api_key = esc_attr( get_option( 'chatbot_azure_api_key' ) );
@@ -1755,7 +1777,6 @@ if ( function_exists( 'chatbot_chatgpt_freemius' ) ) {
                 $kchat_settings['chatbot_chatgpt_model'] = $model;
                 $kchat_settings['model'] = $model;
                 // DIAG - Diagnostics - Ver 2.2.6
-                // back_trace( 'NOTICE', '$model: ' . $model);
                 break;
             case 'NVIDIA':
                 $api_key = esc_attr( get_option( 'chatbot_nvidia_api_key' ) );
@@ -1765,7 +1786,6 @@ if ( function_exists( 'chatbot_chatgpt_freemius' ) ) {
                 $kchat_settings['chatbot_chatgpt_model'] = $model;
                 $kchat_settings['model'] = $model;
                 // DIAG - Diagnostics - Ver 2.1.8
-                // back_trace( 'NOTICE', '$model: ' . $model);
                 break;
             case 'Anthropic':
                 $api_key = esc_attr( get_option( 'chatbot_anthropic_api_key' ) );
@@ -1775,7 +1795,6 @@ if ( function_exists( 'chatbot_chatgpt_freemius' ) ) {
                 $kchat_settings['chatbot_chatgpt_model'] = $model;
                 $kchat_settings['model'] = $model;
                 // DIAG - Diagnostics - Ver 2.1.8
-                // back_trace( 'NOTICE', '$model: ' . $model);
                 break;
             case 'DeepSeek':
                 $api_key = esc_attr( get_option( 'chatbot_deepseek_api_key' ) );
@@ -1785,7 +1804,6 @@ if ( function_exists( 'chatbot_chatgpt_freemius' ) ) {
                 $kchat_settings['chatbot_chatgpt_model'] = $model;
                 $kchat_settings['model'] = $model;
                 // DIAG - Diagnostics - Ver 2.2.2
-                // back_trace( 'NOTICE', '$model: ' . $model);
                 break;
             case 'Google':
                 $api_key = esc_attr( get_option( 'chatbot_google_api_key' ) );
@@ -1795,7 +1813,6 @@ if ( function_exists( 'chatbot_chatgpt_freemius' ) ) {
                 $kchat_settings['chatbot_chatgpt_model'] = $model;
                 $kchat_settings['model'] = $model;
                 // DIAG - Diagnostics - Ver 2.3.9
-                // back_trace( 'NOTICE', '$model: ' . $model);
                 break;
             case 'Markov Chain':
                 $api_key = esc_attr( get_option( 'chatbot_markov_chain_api_key', 'NOT REQUIRED' ) );
@@ -1803,7 +1820,6 @@ if ( function_exists( 'chatbot_chatgpt_freemius' ) ) {
                 $kchat_settings['chatbot_chatgpt_model'] = $model;
                 $kchat_settings['model'] = $model;
                 // DIAG - Diagnostics - Ver 2.1.8
-                // back_trace( 'NOTICE', '$model: ' . $model);
                 break;
             case 'Transformer':
                 $api_key = esc_attr( get_option( 'chatbot_transformer_api_key', 'NOT REQUIRED' ) );
@@ -1811,7 +1827,6 @@ if ( function_exists( 'chatbot_chatgpt_freemius' ) ) {
                 $kchat_settings['chatbot_chatgpt_model'] = $model;
                 $kchat_settings['model'] = $model;
                 // DIAG - Diagnostics - Ver 2.1.8
-                // back_trace( 'NOTICE', '$model: ' . $model);
                 break;
             case 'Local Server':
                 $api_key = esc_attr( get_option( 'chatbot_local_api_key', 'NOT REQUIRED' ) );
@@ -1821,7 +1836,6 @@ if ( function_exists( 'chatbot_chatgpt_freemius' ) ) {
                 $kchat_settings['chatbot_chatgpt_model'] = $model;
                 $kchat_settings['model'] = $model;
                 // DIAG - Diagnostics - Ver 2.2.6
-                // back_trace( 'NOTICE', '$model: ' . $model);
                 break;
             case 'Mistral':
                 $api_key = esc_attr( get_option( 'chatbot_mistral_api_key' ) );
@@ -1831,7 +1845,6 @@ if ( function_exists( 'chatbot_chatgpt_freemius' ) ) {
                 $kchat_settings['chatbot_chatgpt_model'] = $model;
                 $kchat_settings['model'] = $model;
                 // DIAG - Diagnostics - Ver 2.2.2
-                // back_trace( 'NOTICE', '$model: ' . $model);
                 break;
             default:
                 $api_key = esc_attr( get_option( 'chatbot_chatgpt_api_key' ) );
@@ -1841,11 +1854,9 @@ if ( function_exists( 'chatbot_chatgpt_freemius' ) ) {
                 $kchat_settings['chatbot_chatgpt_model'] = $model;
                 $kchat_settings['model'] = $model;
                 // DIAG - Diagnostics - Ver 2.1.8
-                // back_trace( 'NOTICE', '$model: ' . $model);
                 break;
         }
         // DIAG - Diagnostics - Ver 2.1.8
-        // back_trace( 'NOTICE', '$model: ' . $model);
         // Send only clean text via the API - Ver 2.3.7
         // Validate message exists in POST before sanitizing
         if ( !isset( $_POST['message'] ) || empty( $_POST['message'] ) ) {
@@ -1875,7 +1886,6 @@ if ( function_exists( 'chatbot_chatgpt_freemius' ) ) {
         // if (!$api_key || !$message) {
         if ( !$message ) {
             // DIAG - Diagnostics
-            // back_trace( 'ERROR', 'Invalid API Key or Message.');
             global $chatbot_chatgpt_fixed_literal_messages;
             // Define a default fallback message
             $default_message = 'Error: Invalid API key or Message. Please check the plugin settings.';
@@ -1914,9 +1924,6 @@ if ( function_exists( 'chatbot_chatgpt_freemius' ) ) {
             return;
         }
         // DIAG - Diagnostics - Ver 1.8.6
-        // back_trace( 'NOTICE', '$user_id: ' . $user_id);
-        // back_trace( 'NOTICE', '$page_id: ' . $page_id);
-        // back_trace( 'NOTICE', '$session_id: ' . $session_id);
         $kchat_settings['chatbot_chatgpt_display_style'] = get_chatbot_chatgpt_transients(
             'display_style',
             $user_id,
@@ -1963,7 +1970,6 @@ if ( function_exists( 'chatbot_chatgpt_freemius' ) ) {
         $voice = $kchat_settings['chatbot_chatgpt_voice_option'];
         $model = $kchat_settings['chatbot_chatgpt_model'];
         // FIXME - TESTING - Ver 2.1.8
-        // back_trace( 'NOTICE', '$model: ' . $model);
         $additional_instructions = $kchat_settings['additional_instructions'];
         $chatbot_chatgpt_assistant_alias = $kchat_settings['chatbot_chatgpt_assistant_alias'];
         // Get the thread information - Ver 2.0.7
@@ -1979,15 +1985,12 @@ if ( function_exists( 'chatbot_chatgpt_freemius' ) ) {
         $thread_Id = ( isset( $kchat_settings['thread_id'] ) ? $kchat_settings['thread_id'] : '' );
         $model = ( isset( $kchat_settings['chatbot_chatgpt_model'] ) ? $kchat_settings['chatbot_chatgpt_model'] : '' );
         // FIXME - TESTING - Ver 2.1.8
-        // back_trace( 'NOTICE', '$model: ' . $model);
-        // back_trace( 'NOTICE', '$assistant_id: ' . $assistant_id);
         $voice = ( isset( $kchat_settings['chatbot_chatgpt_voice_option'] ) ? $kchat_settings['chatbot_chatgpt_voice_option'] : '' );
         // Check if there's already a conversation lock (active processing)
         $conv_lock = 'chatgpt_conv_lock_' . wp_hash( $assistant_id . '|' . $user_id . '|' . $page_id . '|' . $session_id );
         $is_processing = get_transient( $conv_lock );
         // Debug logging for lock check
         // DIAG - Diagnostics - Ver 2.3.4
-        // back_trace( 'NOTICE', 'Main send function - Lock key: ' . $conv_lock . ', Exists: ' . ($is_processing ? 'Yes' : 'No'));
         // For visitors, add additional lock validation to prevent stuck locks
         if ( $is_processing && $current_user_id === 0 ) {
             // Check if the lock is older than 2 minutes (120 seconds) - likely stuck
@@ -1998,7 +2001,6 @@ if ( function_exists( 'chatbot_chatgpt_freemius' ) ) {
                 delete_transient( $conv_lock );
                 $is_processing = false;
                 // DIAG - Diagnostics - Ver 2.3.6
-                // back_trace( 'NOTICE', 'Cleared stuck visitor lock: ' . $conv_lock);
             }
         }
         if ( $is_processing ) {
@@ -2027,21 +2029,9 @@ if ( function_exists( 'chatbot_chatgpt_freemius' ) ) {
         set_transient( $conv_lock, true, $lock_timeout );
         // Debug logging for lock setting
         // DIAG - Diagnostics - Ver 2.3.4
-        // back_trace( 'NOTICE', 'Set conversation lock - Lock key: ' . $conv_lock);
         // DIAG - Diagnostics - Ver 1.8.6
-        // back_trace( 'NOTICE', '========================================');
-        // back_trace( 'NOTICE', '$user_id: ' . $user_id);
-        // back_trace( 'NOTICE', '$page_id: ' . $page_id);
-        // back_trace( 'NOTICE', '$session_id: ' . $session_id);
-        // back_trace( 'NOTICE', '$thread_id: ' . $thread_id);
-        // back_trace( 'NOTICE', '$assistant_id: ' . $assistant_id);
-        // back_trace( 'NOTICE', '$chatbot_chatgpt_assistant_alias: ' . $chatbot_chatgpt_assistant_alias);
-        // back_trace( 'NOTICE', '$model: ' . $model);
-        // back_trace( 'NOTICE', '$voice: ' . $voice);
         // DIAG - Diagnostics - Ver 2.0.9
-        // back_trace( 'NOTICE', '========================================');
         foreach ( $kchat_settings as $key => $value ) {
-            // back_trace( 'NOTICE', '$kchat_settings[' . $key . ']: ' . $value);
         }
         // Assistants
         // $chatbot_chatgpt_assistant_alias == 'original'; // Default
@@ -2053,95 +2043,74 @@ if ( function_exists( 'chatbot_chatgpt_freemius' ) ) {
         // Which Assistant ID to use - Ver 1.7.2
         if ( $chatbot_chatgpt_assistant_alias == 'original' ) {
             // DIAG - Diagnostics - Ver 2.3.6
-            // back_trace( 'NOTICE', 'Using Original ChatGPT - $chatbot_chatgpt_assistant_alias: ' . $chatbot_chatgpt_assistant_alias);
             // DIAG - Diagnostics - Ver 2.3.6
-            // back_trace( 'NOTICE', 'Using Original ChatGPT - $chatbot_chatgpt_assistant_alias: ' . $chatbot_chatgpt_assistant_alias);
             $use_assistant_id = 'No';
             // DIAG - Diagnostics - Ver 2.0.5
-            // back_trace( 'NOTICE' , 'Using Original ChatGPT - $chatbot_chatgpt_assistant_alias: ' . $chatbot_chatgpt_assistant_alias);
         } elseif ( $chatbot_chatgpt_assistant_alias == 'primary' ) {
             // DIAG - Diagnostics - Ver 2.3.6
-            // back_trace( 'NOTICE', 'Using Primary Assistant - $chatbot_chatgpt_assistant_alias: ' . $chatbot_chatgpt_assistant_alias);
             $assistant_id = esc_attr( get_option( 'assistant_id' ) );
             // $additional_instructions = esc_attr(get_option('chatbot_chatgpt_assistant_instructions', '')); // REMOVED VER 2.0.9
             $use_assistant_id = 'Yes';
             // DIAG - Diagnostics - Ver 2.0.5
-            // back_trace( 'NOTICE' , 'Using Primary Assistant - $assistant_id: ' .  $assistant_id);
             // Check if the GPT Assistant ID is blank, null, or "Please provide the GPT Assistant ID."
             if ( empty( $assistant_id ) || $assistant_id == "Please provide the Assistant Id." ) {
                 // Primary assistant_id not set
                 $chatbot_chatgpt_assistant_alias = 'original';
                 $use_assistant_id = 'No';
                 // DIAG - Diagnostics - Ver 2.0.5
-                // back_trace( 'NOTICE' ,'Falling back to ChatGPT API - $assistant_id: ' . $assistant_id );
             }
         } elseif ( $chatbot_chatgpt_assistant_alias == 'alternate' ) {
             // DIAG - Diagnostics - Ver 2.3.6
-            // back_trace( 'NOTICE', 'Using Alternate Assistant - $chatbot_chatgpt_assistant_alias: ' . $chatbot_chatgpt_assistant_alias);
             $assistant_id = esc_attr( get_option( 'chatbot_chatgpt_assistant_id_alternate' ) );
             // $additional_instructions = esc_attr(get_option('chatbot_chatgpt_assistant_instructions_alternate', '')); // REMOVED VER 2.0.9
             $use_assistant_id = 'Yes';
             // DIAG - Diagnostics - Ver 2.0.5
-            // back_trace( 'NOTICE' , 'Using Alternate Assistant - $assistant_id: ' .  $assistant_id);
             // Check if the GPT Assistant ID is blank, null, or "Please provide the GPT Assistant ID."
             if ( empty( $assistant_id ) || $assistant_id == "Please provide the Assistant Id." ) {
                 /// Alternate assistant_id not set
                 $chatbot_chatgpt_assistant_alias = 'original';
                 $use_assistant_id = 'No';
                 // DIAG - Diagnostics - Ver 2.0.5
-                // back_trace( 'NOTICE' ,'Falling back to ChatGPT API - $assistant_id: ' . $assistant_id );
             }
         } elseif ( str_starts_with( $assistant_id, 'asst_' ) ) {
             // DIAG - Diagnostics - Ver 2.3.6
-            // back_trace( 'NOTICE', 'Assistant ID pass as a parameter - $assistant_id: ' . $assistant_id );
             $chatbot_chatgpt_assistant_alias = $assistant_id;
             // Belt & Suspenders
             $use_assistant_id = 'Yes';
             // DIAG - Diagnostics - Ver 2.0.5
-            // back_trace( 'NOTICE' ,'Assistant ID pass as a parameter - $assistant_id: ' . $assistant_id );
         } elseif ( str_starts_with( $assistant_id, 'ag:' ) ) {
             // DIAG - Diagnostics - Ver 2.3.6
-            // back_trace( 'NOTICE', 'MISTRAL: Agent ID pass as a parameter - $assistant_id: ' . $assistant_id );
             $chatbot_chatgpt_assistant_alias = $assistant_id;
             // Belt & Suspenders
             $use_assistant_id = 'Yes';
             // DIAG - Diagnostics - Ver 2.0.5
-            // back_trace( 'NOTICE' ,'MISTRAL: Agent ID pass as a parameter - $assistant_id: ' . $assistant_id );
         } elseif ( str_starts_with( $assistant_id, 'websearch' ) ) {
             // DIAG - Diagnostics - Ver 2.3.6
-            // back_trace( 'NOTICE', 'MISTRAL: Websearch ID pass as a parameter - $assistant_id: ' . $assistant_id );
             $chatbot_chatgpt_assistant_alias = $assistant_id;
             // Belt & Suspenders
             $use_assistant_id = 'Yes';
             // DIAG - Diagnostics - Ver 3.2.1
-            // back_trace( 'NOTICE' ,'MISTRAL: Websearch ID pass as a parameter - $assistant_id: ' . $assistant_id );
         } else {
             // Reference GPT Assistant IDs directly - Ver 1.7.3
             // Check both $chatbot_chatgpt_assistant_alias and $assistant_id - Ver 2.3.6
             if ( !empty( $chatbot_chatgpt_assistant_alias ) && (str_starts_with( $chatbot_chatgpt_assistant_alias, 'asst_' ) || str_starts_with( $chatbot_chatgpt_assistant_alias, 'ag:' ) || str_starts_with( $chatbot_chatgpt_assistant_alias, 'websearch' )) ) {
                 // DIAG - Diagnostics - 2.0.5
-                // back_trace( 'NOTICE', 'Using GPT Assistant ID from alias: ' . $chatbot_chatgpt_assistant_alias);
                 // Override the $assistant_id with the GPT Assistant ID
                 $assistant_id = $chatbot_chatgpt_assistant_alias;
                 $use_assistant_id = 'Yes';
                 // DIAG - Diagnostics - Ver 2.0.5
-                // back_trace( 'NOTICE' , 'ALERT: Using $assistant_id ' . $assistant_id);
             } elseif ( !empty( $assistant_id ) && (str_starts_with( $assistant_id, 'asst_' ) || str_starts_with( $assistant_id, 'ag:' ) || str_starts_with( $assistant_id, 'websearch' )) ) {
                 // Check $assistant_id directly if $chatbot_chatgpt_assistant_alias is empty - Ver 2.3.6
                 // DIAG - Diagnostics - Ver 2.3.6
-                // back_trace( 'NOTICE', 'Using GPT Assistant ID from assistant_id: ' . $assistant_id);
                 // Set the alias to match the assistant_id
                 $chatbot_chatgpt_assistant_alias = $assistant_id;
                 $use_assistant_id = 'Yes';
                 // DIAG - Diagnostics - Ver 2.3.6
-                // back_trace( 'NOTICE' , 'ALERT: Using $assistant_id ' . $assistant_id);
             } else {
                 // DIAG - Diagnostics - Ver 2.0.5
-                // back_trace( 'NOTICE', 'Using ChatGPT API: ' . $chatbot_chatgpt_assistant_alias);
                 // Override the $use_assistant_id and set it to 'No'
                 $use_assistant_id = 'No';
                 // DIAG - Diagnostics - Ver 1.8.1
-                // back_trace( 'NOTICE' , 'ALERT: Falling back to ChatGPT API');
             }
         }
         // Get any additional instructions - Ver 2.0.9
@@ -2153,12 +2122,8 @@ if ( function_exists( 'chatbot_chatgpt_freemius' ) ) {
         );
         // Decide whether to use Flow, Assistant or Original ChatGPT
         // DIAG - Diagnostics - Ver 2.3.4
-        // back_trace( 'NOTICE', 'Decision point - model: ' . $model . ', use_assistant_id: ' . $use_assistant_id);
         if ( $model == 'flow' ) {
             // DIAG - Diagnostics - Ver 2.1.1.1
-            // back_trace( 'NOTICE', 'Using ChatGPT Flow');
-            // back_trace( 'NOTICE', '$user_id ' . $user_id);
-            // back_trace( 'NOTICE', '$page_id ' . $page_id);
             // Reload the model - BELT & SUSPENDERS
             $kchat_settings['model'] = $model;
             // Get the step from the transient
@@ -2185,14 +2150,12 @@ if ( function_exists( 'chatbot_chatgpt_freemius' ) ) {
                 $session_id
             );
             // DIAG - Diagnostics
-            // back_trace( 'NOTICE', '$message: ' . $message);
             $thread_id = get_chatbot_chatgpt_threads(
                 $user_id,
                 $session_id,
                 $page_id,
                 $assistant_id
             );
-            // back_trace( 'NOTICE', '$thread_id ' . $thread_id);
             append_message_to_conversation_log(
                 $session_id,
                 $user_id,
@@ -2210,21 +2173,14 @@ if ( function_exists( 'chatbot_chatgpt_freemius' ) ) {
             wp_send_json_success( $response );
         } elseif ( $use_assistant_id == 'Yes' ) {
             // DIAG - Diagnostics - Ver 2.3.4
-            // back_trace( 'NOTICE', 'Using Assistant ID path - use_assistant_id: ' . $use_assistant_id);
             // DIAG - Diagnostics - Ver 2.1.1.1
-            // back_trace( 'NOTICE', 'Using Assistant ID: ' . $use_assistant_id);
-            // back_trace( 'NOTICE', '$user_id ' . $user_id);
-            // back_trace( 'NOTICE', '$page_id ' . $page_id);
-            // back_trace( 'NOTICE', '$message ' . $message);
             // DIAG - Diagnostics
-            // back_trace( 'NOTICE', '$message ' . $message);
             $thread_id = get_chatbot_chatgpt_threads(
                 $user_id,
                 $session_id,
                 $page_id,
                 $assistant_id
             );
-            // back_trace( 'NOTICE', '$thread_id ' . $thread_id);
             append_message_to_conversation_log(
                 $session_id,
                 $user_id,
@@ -2236,15 +2192,12 @@ if ( function_exists( 'chatbot_chatgpt_freemius' ) ) {
                 $message
             );
             // DIAG - Diagnostics - Ver 2.0.9
-            // back_trace( 'NOTICE', '========================================');
-            // back_trace( 'NOTICE', 'BEFORE CALL TO MODULE $additional_instructions: ' . $additional_instructions);
             // Send message to Custom GPT API - Ver 1.6.7
             $chatbot_ai_platform_choice = esc_attr( get_option( 'chatbot_ai_platform_choice', 'OpenAI' ) );
             // Route based on chatbot_ai_platform_choice setting - Ver 2.3.6
             if ( $chatbot_ai_platform_choice == 'OpenAI' ) {
                 // Send message to OpenAI Assitant API - Ver 1.6.7
                 // DIAG - Diagnostics
-                // back_trace( 'NOTICE', 'Calling OpenAI Assistant API for main message');
                 $response = chatbot_chatgpt_custom_gpt_call_api(
                     $api_key,
                     $message,
@@ -2258,7 +2211,6 @@ if ( function_exists( 'chatbot_chatgpt_freemius' ) ) {
             } elseif ( $chatbot_ai_platform_choice == 'Azure OpenAI' ) {
                 // Send message to Azure Assistant API - Ver 2.2.6
                 // DIAG - Diagnostics
-                // back_trace( 'NOTICE', 'Using Azure OpenAI');
                 $response = chatbot_azure_custom_gpt_call_api(
                     $api_key,
                     $message,
@@ -2272,7 +2224,6 @@ if ( function_exists( 'chatbot_chatgpt_freemius' ) ) {
             } elseif ( $chatbot_ai_platform_choice == 'Mistral' ) {
                 // Send message to Mistral Assistant API - Ver 2.2.6
                 // DIAG - Diagnostics
-                // back_trace( 'NOTICE', 'Using Mistral');
                 $response = chatbot_mistral_agent_call_api(
                     $api_key,
                     $message,
@@ -2294,14 +2245,12 @@ if ( function_exists( 'chatbot_chatgpt_freemius' ) ) {
                 $response = $response . '<br><br>' . chatbot_chatgpt_enhance_with_tfidf( $message );
             }
             // DIAG - Diagnostics
-            // back_trace( 'NOTICE', '$response ' . print_r($response,true));
             $thread_id = get_chatbot_chatgpt_threads(
                 $user_id,
                 $session_id,
                 $page_id,
                 $assistant_id
             );
-            // back_trace( 'NOTICE', '$thread_id ' . $thread_id);
             append_message_to_conversation_log(
                 $session_id,
                 $user_id,
@@ -2317,12 +2266,10 @@ if ( function_exists( 'chatbot_chatgpt_freemius' ) ) {
             if ( ob_get_level() > 0 ) {
                 ob_clean();
                 // DIAG - Diagnostics
-                // back_trace( 'NOTICE', 'Output buffer cleaned');
             } else {
                 // Optionally start output buffering if needed for your application
                 // ob_start();
                 // DIAG - Diagnostics
-                // back_trace( 'NOTICE', 'Output buffer not cleaned');
             }
             if ( str_starts_with( $response, 'Error:' ) || str_starts_with( $response, 'Failed:' ) ) {
                 global $chatbot_chatgpt_fixed_literal_messages;
@@ -2340,7 +2287,6 @@ if ( function_exists( 'chatbot_chatgpt_freemius' ) ) {
                 // Clear conversation lock and process queue BEFORE sending response
                 delete_transient( $conv_lock );
                 // DIAG - Diagnostics - Ver 2.3.4
-                // back_trace( 'NOTICE', 'Cleared conversation lock - Lock key: ' . $conv_lock);
                 chatbot_chatgpt_process_queue(
                     $user_id,
                     $page_id,
@@ -2352,22 +2298,13 @@ if ( function_exists( 'chatbot_chatgpt_freemius' ) ) {
             }
         } else {
             // DIAG - Diagnostics - Ver 2.3.4
-            // back_trace( 'NOTICE', 'Using ChatGPT path - use_assistant_id: ' . $use_assistant_id);
-            // back_trace( 'NOTICE', 'Using ChatGPT');
-            // back_trace( 'NOTICE', '$user_id ' . $user_id);
-            // back_trace( 'NOTICE', '$page_id ' . $page_id);
-            // back_trace( 'NOTICE', '$message ' . $message);
             // Belt & Suspenders - Ver 2.1.5.1
             if ( !isset( $kchat_settings['model'] ) ) {
                 $kchat_settings['model'] = $model;
             }
             // FIXME - TESTING - Ver 2.1.8
-            // back_trace( 'NOTICE', '$model: ' . $model);
-            // back_trace( 'NOTICE', '$kchat_settings[model]: ' . $kchat_settings['model']);
             // if (str_starts_with($model,'dall')) {
-            //     // back_trace ( 'NOTICE', 'Using Image API');
             // } else {
-            //     // back_trace ( 'NOTICE', 'Using ChatGPT API');
             // }
             $thread_id = get_chatbot_chatgpt_threads(
                 $user_id,
@@ -2375,7 +2312,6 @@ if ( function_exists( 'chatbot_chatgpt_freemius' ) ) {
                 $page_id,
                 $assistant_id
             );
-            // back_trace( 'NOTICE', '$thread_id ' . $thread_id);
             append_message_to_conversation_log(
                 $session_id,
                 $user_id,
@@ -2392,10 +2328,8 @@ if ( function_exists( 'chatbot_chatgpt_freemius' ) ) {
             $model = ( isset( $kchat_settings['model'] ) ? $kchat_settings['model'] : null );
             $voice = ( isset( $kchat_settings['voice'] ) ? $kchat_settings['voice'] : null );
             // FIXME - TESTING - Ver 2.1.8
-            // back_trace( 'NOTICE', '$model: ' . $model);
             $chatbot_ai_platform_choice = esc_attr( get_option( 'chatbot_ai_platform_choice', 'OpenAI' ) );
             // DIAG - Diagnostics - Ver 2.2.6
-            // back_trace( 'NOTICE', '$chatbot_ai_platform_choice: ' . $chatbot_ai_platform_choice);
             switch ( $chatbot_ai_platform_choice ) {
                 case 'OpenAI':
                     switch ( $model ) {
@@ -2404,7 +2338,6 @@ if ( function_exists( 'chatbot_chatgpt_freemius' ) ) {
                             // Reload the model - BELT & SUSPENDERS
                             $kchat_settings['model'] = $model;
                             // DIAG - Diagnostics - Ver 2.1.8
-                            // back_trace( 'NOTICE', 'Calling ChatGPT Omni API');
                             // Send message to ChatGPT API - Ver 1.6.7
                             $response = chatbot_chatgpt_call_omni(
                                 $api_key,
@@ -2420,7 +2353,6 @@ if ( function_exists( 'chatbot_chatgpt_freemius' ) ) {
                             // Reload the model - BELT & SUSPENDERS
                             $kchat_settings['model'] = $model;
                             // DIAG - Diagnostics - Ver 2.1.8
-                            // back_trace( 'NOTICE', 'Calling ChatGPT API');
                             // Send message to ChatGPT API - Ver 1.6.7
                             $response = chatbot_chatgpt_call_api(
                                 $api_key,
@@ -2436,7 +2368,6 @@ if ( function_exists( 'chatbot_chatgpt_freemius' ) ) {
                             // Reload the model - BELT & SUSPENDERS
                             $kchat_settings['model'] = $model;
                             // DIAG - Diagnostics - Ver 2.1.8
-                            // back_trace( 'NOTICE', 'Calling Dall E Image API');
                             // Send message to Image API - Ver 1.9.4
                             $response = chatbot_chatgpt_call_image_api(
                                 $api_key,
@@ -2453,7 +2384,6 @@ if ( function_exists( 'chatbot_chatgpt_freemius' ) ) {
                             $kchat_settings['model'] = $model;
                             $kchat_settings['voice'] = $voice;
                             // DIAG - Diagnostics - Ver 2.1.8
-                            // back_trace( 'NOTICE', 'Calling TTS API');
                             // Send message to TTS API - Text-to-speech - Ver 1.9.5
                             $response = chatbot_chatgpt_call_tts_api(
                                 $api_key,
@@ -2470,7 +2400,6 @@ if ( function_exists( 'chatbot_chatgpt_freemius' ) ) {
                             // Reload the model - BELT & SUSPENDERS
                             $kchat_settings['model'] = $model;
                             // DIAG - Diagnostics - Ver 2.1.8
-                            // back_trace( 'NOTICE', 'Calling STT API');
                             // Send message to STT API - Speech-to-text - Ver 1.9.6
                             $response = chatbot_chatgpt_call_stt_api( $api_key, $message );
                             break;
@@ -2479,76 +2408,64 @@ if ( function_exists( 'chatbot_chatgpt_freemius' ) ) {
                 case 'Azure OpenAI':
                     $kchat_settings['model'] = $model;
                     // DIAG - Diagnostics - Ver 2.2.6
-                    // back_trace( 'NOTICE', 'Calling Azure OpenAI API');
                     // Send message to Azure OpenAI API - Ver 2.2.6
                     $response = chatbot_call_azure_openai_api( $api_key, $message );
                     break;
                 case 'NVIDIA':
                     $kchat_settings['model'] = $model;
                     // DIAG - Diagnostics - Ver 2.1.8
-                    // back_trace( 'NOTICE', 'Calling NVIDIA API');
                     // Send message to NVIDIA API - Ver 2.1.8
                     $response = chatbot_nvidia_call_api( $api_key, $message );
                     break;
                 case 'Anthropic':
                     $kchat_settings['model'] = $model;
                     // DIAG - Diagnostics - Ver 2.1.8
-                    // back_trace( 'NOTICE', 'Calling Anthropic API');
                     // Send message to Claude API - Ver 2.1.8
                     $response = chatbot_call_anthropic_api( $api_key, $message );
                     break;
                 case 'DeepSeek':
                     $kchat_settings['model'] = $model;
                     // DIAG - Diagnostics - Ver 2.2.2
-                    // back_trace( 'NOTICE', 'Calling DeepSeek API');
                     // Send message to DeepSeek API - Ver 2.2.2
                     $response = chatbot_call_deepseek_api( $api_key, $message );
                     break;
                 case 'Google':
                     $kchat_settings['model'] = $model;
                     // DIAG - Diagnostics - Ver 2.3.9
-                    // back_trace( 'NOTICE', 'Calling Google API');
                     // Send message to Google API - Ver 2.3.9
                     $response = chatbot_call_google_api( $api_key, $message );
                     break;
                 case 'Mistral':
                     $kchat_settings['model'] = $model;
                     // DIAG - Diagnostics - Ver 2.3.0
-                    // back_trace( 'NOTICE', 'Calling Mistral API');
                     // Send message to Mistral API - Ver 2.3.0
                     $response = chatbot_chatgpt_call_mistral_api( $api_key, $message );
                     break;
                 case 'Markov Chain':
                     $kchat_settings['model'] = $model;
                     // DIAG - Diagnostics - Ver 2.1.8
-                    // back_trace( 'NOTICE', 'Calling Markov Chain API');
                     // Send message to Markov API - Ver 1.9.7
                     $response = chatbot_chatgpt_call_markov_chain_api( $message );
                     break;
                 case 'Transformer':
                     $kchat_settings['model'] = $model;
                     // DIAG - Diagnostics - Ver 2.2.0
-                    // back_trace( 'NOTICE', 'Calling Transformer Model API');
                     // Send message to Transformer Model API - Ver 2.2.0
                     $response = chatbot_chatgpt_call_transformer_model_api( $message );
                     break;
                 case 'Local Server':
                     $kchat_settings['model'] = $model;
                     // DIAG - Diagnostics - Ver 2.2.6
-                    // back_trace( 'NOTICE', 'Calling Local Model API');
                     // Send message to Local Model API - Ver 2.2.6
                     $response = chatbot_chatgpt_call_local_model_api( $message );
                     break;
                 default:
                     $kchat_settings['model'] = $model;
                     // DIAG - Diagnostics - Ver 2.2.6
-                    // back_trace( 'NOTICE', 'Calling default ' .$model . ' model API');
                     // Send message to ChatGPT API - Ver 1.6.7
                     $response = chatbot_chatgpt_call_api( $api_key, $message );
             }
             // DIAG - Diagnostics
-            // back_trace( 'NOTICE', '$message: ' . $message);
-            // back_trace( 'NOTICE', '$response: ' . print_r($response, true));
             // Defensive programming - Ver 2.2.9
             if ( is_array( $response ) ) {
                 if ( isset( $response['response'] ) ) {
@@ -2565,16 +2482,13 @@ if ( function_exists( 'chatbot_chatgpt_freemius' ) ) {
                 $response = $response . '<br><br>' . chatbot_chatgpt_enhance_with_tfidf( $message );
             }
             // DIAG - Diagnostics
-            // back_trace( 'NOTICE', ['message' => 'AFTER CALL TO ENHANCE TFIDF', 'response' => $response]);
             // DIAG - Diagnostics
-            // back_trace( 'NOTICE', '$response ' . print_r($response,true));
             $thread_id = get_chatbot_chatgpt_threads(
                 $user_id,
                 $session_id,
                 $page_id,
                 $assistant_id
             );
-            // back_trace( 'NOTICE', '$thread_id ' . $thread_id);
             append_message_to_conversation_log(
                 $session_id,
                 $user_id,
@@ -2586,20 +2500,16 @@ if ( function_exists( 'chatbot_chatgpt_freemius' ) ) {
                 $response
             );
             // DIAG - Diagnostics
-            // back_trace( 'NOTICE', 'Check for links and images in response before returning');
             $response = chatbot_chatgpt_check_for_links_and_images( $response );
             // DIAG - Diagnostics - Ver 2.0.5
-            // back_trace( 'NOTICE', '$response: ' . print_r($response, true));
             // FIXME - Append extra message - Ver 2.1.1.1.1
             // Danger Will Robinson! Danger!
             $extra_message = esc_attr( get_option( 'chatbot_chatgpt_extra_message', '' ) );
             $response = chatbot_chatgpt_append_extra_message( $response, $extra_message );
             // DIAG - Diagnostics - Ver 2.1.8
-            // back_trace( 'NOTICE', '$response: ' . print_r($response, true));
             // Clear conversation lock and process queue BEFORE sending response
             delete_transient( $conv_lock );
             // DIAG - Diagnostics - Ver 2.3.4
-            // back_trace( 'NOTICE', 'Cleared conversation lock - Lock key: ' . $conv_lock);
             chatbot_chatgpt_process_queue(
                 $user_id,
                 $page_id,
@@ -2610,7 +2520,6 @@ if ( function_exists( 'chatbot_chatgpt_freemius' ) ) {
             wp_send_json_success( $response );
         }
         // DIAG - Diagnostics
-        // back_trace( 'ERROR', 'Oops! I fell through the cracks!');
         global $chatbot_chatgpt_fixed_literal_messages;
         // Define a default fallback message
         $default_message = 'Oops! I fell through the cracks!';
@@ -2740,8 +2649,6 @@ if ( function_exists( 'chatbot_chatgpt_freemius' ) ) {
             $queue_exists = get_transient( $queue_key );
             $deleted_queue = delete_transient( $queue_key );
             // DIAG - Diagnostics - Ver 2.3.4
-            // back_trace( 'NOTICE', 'Unlock called - Lock key: ' . $conv_lock . ', Exists: ' . ($lock_exists ? 'Yes' : 'No') . ', Deleted: ' . ($deleted_lock ? 'Yes' : 'No'));
-            // back_trace( 'NOTICE', 'Unlock called - Queue key: ' . $queue_key . ', Exists: ' . ($queue_exists ? 'Yes' : 'No') . ', Deleted: ' . ($deleted_queue ? 'Yes' : 'No'));
             // Try to clear all possible lock variations
             $possible_locks = [
                 'chatgpt_conv_lock_' . wp_hash( $assistant_id . '|' . $user_id . '|' . $page_id . '|' . $session_id ),
@@ -2757,13 +2664,11 @@ if ( function_exists( 'chatbot_chatgpt_freemius' ) ) {
                 if ( get_transient( $lock_key ) ) {
                     delete_transient( $lock_key );
                     // DIAG - Diagnostics - Ver 2.3.4
-                    // back_trace( 'NOTICE', 'Cleared additional lock: ' . $lock_key);
                 }
             }
             wp_send_json_success( 'Conversation unlocked' );
         } else {
             // DIAG - Diagnostics - Ver 2.3.4
-            // back_trace('ERROR', 'Unlock failed - Missing parameters: user_id=' . $user_id . ', page_id=' . $page_id . ', session_id=' . $session_id . ', assistant_id=' . $assistant_id);
             wp_send_json_error( 'Missing parameters' );
         }
     }
@@ -2805,7 +2710,6 @@ if ( function_exists( 'chatbot_chatgpt_freemius' ) ) {
                     delete_transient( $lock_key );
                     $cleared_count++;
                     // DIAG - Diagnostics - Ver 2.3.4
-                    // back_trace( 'NOTICE', 'Reset cleared lock: ' . $lock_key);
                 }
             }
             // Clear all possible queue variations
@@ -2821,15 +2725,12 @@ if ( function_exists( 'chatbot_chatgpt_freemius' ) ) {
                     delete_transient( $queue_key );
                     $cleared_count++;
                     // DIAG - Diagnostics - Ver 2.3.4
-                    // back_trace( 'NOTICE', 'Reset cleared queue: ' . $queue_key);
                 }
             }
             // DIAG - Diagnostics - Ver 2.3.4
-            // back_trace( 'NOTICE', 'Reset completed - Cleared ' . $cleared_count . ' locks/queues');
             wp_send_json_success( 'Reset completed - Cleared ' . $cleared_count . ' locks/queues' );
         } else {
             // DIAG - Diagnostics - Ver 2.3.4
-            // back_trace('ERROR', 'Reset failed - Missing parameters: user_id=' . $user_id . ', page_id=' . $page_id . ', session_id=' . $session_id . ', assistant_id=' . $assistant_id);
             wp_send_json_error( 'Missing parameters' );
         }
     }
@@ -2935,7 +2836,6 @@ if ( function_exists( 'chatbot_chatgpt_freemius' ) ) {
     // Markov Chain builder - Activation Hook - Ver 2.1.6
     function chatbot_markov_chain_status_activation() {
         // DIAG - Diagnostics - Ver 2.1.6
-        // back_trace( 'NOTICE', 'Markov Chain Status Activation');
         // Add the option for build status with a default value of 'Never Run'
         add_option( 'chatbot_markov_chain_build_status', 'Never Run' );
         // Clear any old scheduled runs, if present
@@ -2949,7 +2849,6 @@ if ( function_exists( 'chatbot_chatgpt_freemius' ) ) {
     // Clean up scheduled events and options - Deactivation Hook
     function chatbot_markov_chain_status_deactivation() {
         // DIAG - Diagnostics - Ver 2.1.6
-        // back_trace( 'NOTICE', 'Markov Chain Status Deactivation');
         // Delete the build status option on deactivation
         delete_option( 'chatbot_markov_chain_build_status' );
         // Clear any scheduled events related to the Markov Chain scan
@@ -2960,7 +2859,6 @@ if ( function_exists( 'chatbot_chatgpt_freemius' ) ) {
     // Transformer Model builder - Activation Hook - Ver 2.2.0
     function chatbot_transformer_model_status_activation() {
         // DIAG - Diagnostics - Ver 2.2.0
-        // back_trace( 'NOTICE', 'Transformer Model Status Activation');
         // Add the option for build status with a default value of 'Never Run'
         add_option( 'chatbot_transformer_model_build_status', 'Never Run' );
         // Clear any old scheduled runs, if present
@@ -2974,7 +2872,6 @@ if ( function_exists( 'chatbot_chatgpt_freemius' ) ) {
     // Clean up scheduled events and options - Deactivation Hook
     function chatbot_transformer_model_status_deactivation() {
         // DIAG - Diagnostics - Ver 2.2.0
-        // back_trace( 'NOTICE', 'Transformer Model Status Deactivation');
         // Delete the build status option on deactivation
         delete_option( 'chatbot_transformer_model_build_status' );
         // Clear any scheduled events related to the Transformer Model scan
@@ -3134,13 +3031,11 @@ if ( function_exists( 'chatbot_chatgpt_freemius' ) ) {
         }
         $plugin_data = get_plugin_data( plugin_dir_path( __FILE__ ) . 'chatbot-chatgpt.php' );
         // DIAG - Print the plugin data
-        // back_trace( 'NOTICE', 'Plugin data: ' . print_r($plugin_data, true));
         // $plugin_version = $plugin_data['chatbot_chatgpt_version'];
         $plugin_version = $plugin_data['Version'];
         // $plugin_version = $chatbot_chatgpt_plugin_version;
         update_option( 'chatbot_chatgpt_plugin_version', $plugin_version );
         // DIAG - Log the plugin version
-        // back_trace( 'NOTICE', 'Plugin version ' . $plugin_version);
         return $plugin_version;
     }
 
