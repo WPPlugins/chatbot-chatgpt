@@ -1,13 +1,3 @@
-## [!WARNING]
-
-## *Important: OpenAI Prompt Objects retire November 30, 2026.*
-
-## *If your Kognetiks Chatbot uses an OpenAI Prompt ID beginning with `pmpt_`, you must migrate its configuration from **Bridge** to **Local** mode to continue using it after OpenAI retires hosted Prompt Objects.*
-
-## *Switching modes does not automatically copy your hosted prompt's instructions, model, tools, or other settings. Review and migrate these settings before enabling Local mode.*
-
-## *[Read the OpenAI Prompt Object Migration and Local Mode Guide](assistants-local-mode/assistants-local-mode.md) for step-by-step instructions.*
-
 ## Managing Assistants and Agents
 
 Effortlessly manage you chatbot Assistants all in one place using an intuitive interface.
@@ -16,7 +6,7 @@ You will no longer need to remember all the Assistant options, as they are all a
 
 Tailor each Assistant to meet the unique needs of your audience, ensuring an engaging and personalized experience for all.
 
-If you have developed an Assistant or Prompt on the OpenAI platform, you will need its ID. Former Assistants usually start with `asst_`. Prompt IDs usually start with `pmpt_`. OpenAI’s Assistants API was sunset on 26 August 2026; this plugin now sends both ID types through the Responses API. Copy important instructions into **Additional Instructions** in the table below so they live in WordPress (hosted prompt objects are scheduled to retirement on 30 November 2026).
+If you have developed an Assistant or Prompt on the OpenAI platform, you will need its ID. Former Assistants usually start with `asst_`. Prompt IDs usually start with `pmpt_`. OpenAI’s Assistants API was sunset on 26 August 2026; this plugin now sends both ID types through the Responses API. Copy important instructions into **Additional Instructions** in the table below so they live in WordPress (hosted prompt objects are scheduled to shut down on 30 November 2026).
 
 More information can be found here:
 

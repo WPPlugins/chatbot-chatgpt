@@ -4,9 +4,9 @@
 
 The **Kognetiks Chatbot** is a comprehensive WordPress plugin that integrates advanced AI capabilities into WordPress websites. It provides intelligent conversational experiences through multiple AI platforms, offering both cloud-based and local AI solutions for enhanced visitor engagement, customer support, and interactive assistance.
 
-**Version:** 2.6.1
+**Version:** 2.5.1
 **License:** GPLv3 or later  
-**WordPress Compatibility:** Tested up to WordPress 7.1.4
+**WordPress Compatibility:** Tested up to WordPress 7.1
 
 ## Core Functionality
 
@@ -296,13 +296,11 @@ Cross-domain chatbot deployment with security controls:
 - **Personalized Greetings**: Dynamic greetings using WordPress user data
 - **Custom Avatars**: Upload custom avatars or choose from seasonal options
 - **Audience Targeting**: Show chatbot to all users, logged-in users, or visitors only
-- **Message Limits**: The server enforces a separate cap for guests and for logged-in accounts
-  - Period options: Hourly, Daily, Weekly, Monthly, Quarterly, Yearly, and Lifetime
-  - Until a visitor limit is saved, guests are limited to 20 messages per day. A saved limit stays as saved. Until a user limit is saved, each account is limited to 999 messages over Lifetime.
-  - A prompt over 4,000 characters is refused. Guests are also limited to 10 messages per minute per address. Accounts, including administrators, are limited to 20 messages per minute.
-  - A guest must stay under both the signed visitor cookie and the address cap. The on-screen count is a display.
+- **Message Limits**: Flexible limit periods
+  - Period options: Hourly, Daily, Weekly, Lifetime
+  - Separate limits for visitors and logged-in users
   - Message count display shows current usage (e.g., "29/50")
-  - The selected period resets the count. Lifetime keeps the count at the selected number.
+  - Automatic reset based on selected period
 - **Message Count Display**: Show message count in responses (e.g., "29/50") to help users track their usage against limits
 - **Custom Buttons**: Support for up to 4 customizable buttons
   - Can be displayed on floating only, embedded only, or both styles
@@ -357,10 +355,9 @@ Cross-domain chatbot deployment with security controls:
 - **Chatbot Name**: Customize chatbot identity
 - **Start Status**: Configure initial display state (Open/Closed)
 - **Start Status New Visitor**: Separate setting for new visitors
-- **Message Limits**: Set interaction limits per user type. The server enforces the saved number.
-  - Period options: Hourly, Daily, Weekly, Monthly, Quarterly, Yearly, and Lifetime
-  - Separate limits for visitors and logged-in users. An unsaved visitor limit is 20 per day. An unsaved user limit is 999 over Lifetime.
-  - A prompt over 4,000 characters is refused. Guests are limited to 10 messages per minute per address, and each account to 20 per minute.
+- **Message Limits**: Set interaction limits per user type
+  - Period options: Hourly, Daily, Weekly, Lifetime
+  - Separate limits for visitors and logged-in users
   - Display message count option
 - **Timeout Settings**: Configure request timeout values
 - **Conversation Continuation**: Enable/disable conversation continuation after page return
@@ -567,88 +564,6 @@ Users must agree to terms of service for each AI platform:
 - **JAN.AI**: JAN.AI About and Privacy Policy
 
 ## Version History
-
-## What's new in Version 2.6.1 - Released 2026-11-26
-
-### Security
-* **Public content indexing**: Knowledge Navigator, local knowledge, and context-engine paths now apply shared eligibility rules so private, password-protected, draft, and other nonpublic WordPress content is excluded from indexing and retrieval under those rules.
-* **Generated cache integrity**: Supported Sentential and Lexical generated-cache artifacts are authenticated with HMAC-based signatures. Modified or incomplete artifacts are rejected fail-closed, with controlled recovery instead of loading untrusted cache data.
-* **Generated PHP cache guards**: Applicable generated PHP cache files include direct-access guards and validate authenticated cache data before load.
-* **Signing context update**: Generated-file integrity now uses the versioned signing context `chatbot-chatgpt-gfi-v1`. Previously signed Sentential and Lexical caches are not signature-compatible and must be regenerated after upgrade.
-
-### Improvements
-* **Per-site cache storage**: Applicable generated caches are stored under site-specific directories in WordPress uploads, keeping generated data separate from installed plugin source.
-* **Build concurrency**: Exclusive publication locking, caller-bound build ownership, and stale-worker fencing reduce the risk that an older builder overwrites a newer generation.
-* **Interrupted builds**: Recovery handling for abandoned or interrupted cache builds is improved so a stuck build can be resumed or replaced safely.
-* **Legacy cache cleanup**: Optional support is available to inventory and remove obsolete generated-cache artifacts from earlier layouts. Cleanup execution remains off unless explicitly enabled by the site operator; multisite shared-root cleanup has not been broadly validated.
-
-### Upgrade Notes
-* After upgrading to 2.6.1, regenerate Sentential and Lexical generated caches so they are signed with the new integrity format and signing context.
-* Do not treat cache integrity authentication as a guarantee that every executable file on the server is harmless; it authenticates supported generated artifacts the plugin manages.
-
-## What's new in Version 2.5.9 - Released 2026-11-12
-
-### Improvements
-* **Open-tab conversations**: Model memory and Assistants or Responses conversation ids now stay with the open browser tab, the page, and the assistant. Refresh continues that visit. A new tab, or a return after the tab is closed, starts a new provider conversation. Clear deletes that visit's memory and starts a new one. Older conversation ids are not resumed.
-* **Account switch**: With Conversation Continuation on, the saved transcript belongs to the WordPress user. Another account in the same tab does not see the previous transcript. Continuation still defaults to Off.
-* **Signed visitor cookie**: Send, erase, upload, and queue status refuse a session id that does not match this browser's signed cookie. Read aloud follows the account and the open tab, and no longer falls back to the conversation log.
-* **Personal data and logs**: Export and Erase Personal Data include an account's chatbot messages. Error and widget logs store a keyed IP token instead of the raw address, and those folders deny direct web access on Apache.
-* **Message limits**: The server enforces the saved visitor and user message caps before it calls the AI provider. A prompt over 4,000 characters is refused. Guests are limited to 10 messages per minute per address, and each account, including administrators, to 20 per minute. A guest must stay under both the signed visitor cookie and the address, so a new cookie leaves the address count in place. Until a visitor limit is saved, the default is 20 messages per day. A limit already saved stays as it was saved.
-
-### Documentation
-* **Privacy**: A new privacy guide explains who can see a conversation, the settings that change that, and what remains visible when conversation logging or digest email is on.
-
-## What's new in Version 2.5.8 - Released 2026-11-11
-
-### Bug Fixes
-
-* **OpenAI reasoning models**: Chat requests for GPT-5 and later, and for the o-series, now send max_completion_tokens and omit temperature and top_p, which those models reject.
-
-## What's new in Version 2.5.7 - Released 2026-11-09
-
-### Bug Fixes
-
-* **Save Settings on GPT Assistants**: Assistant ID and Common Name on the new-assistant row were marked required for the whole settings form, so the browser blocked Save Settings until both were filled in. Those fields are required only when you click Add New Assistant.
-* **Responses API errors**: An OpenAI error, such as a missing vector store, was saved in the conversation log and then replaced with the generic visitor message. It was not written to the error log. The API message is now recorded with prod_trace before that replacement.
-
-
-## What's new in Version 2.5.6 - Released 2026-11-07
-
-### New Features
-* **Local mode for hosted prompts**: OpenAI retires hosted Prompt Objects (`pmpt_`) on 30 November 2026. Manage Assistants can keep a prompt on Bridge, which still sends the hosted prompt, or switch it to Local, which sends the model, Additional Instructions, and vector stores saved in WordPress. Existing prompts stay on Bridge until you save Local mode. The update leaves hosted instructions, models, and tools where they are, so copy what you need before you switch.
-* **Prompt retirement notice**: While a `pmpt_` row still needs that migration, administrators see a warning with a link to the Local mode guide. Dismiss applies to the current set of rows. A later return to Bridge shows the warning again.
-
-### Improvements
-* **Manage Assistants**: Each saved assistant opens in a Details panel for appearance, messages, knowledge, and Hosted Prompt Mode. One row can store several vector store IDs, separated by commas.
-* **Per-assistant model**: A GPT Assistants row can save its own model, or follow the site ChatGPT Model Default. A `model` attribute on the shortcode overrides the row model. Bridge keeps using the hosted prompt's model.
-* **Shared assistant IDs**: Requests carry the assistants-table row, so two rows that share an assistant ID each keep their own configuration.
-* **OpenAI conversation continuity**: The next message starts a new Responses conversation when the effective mode, model, instructions, or file search changes. The reply is written to the conversation that produced it. Clearing that chatbot drops a reply still in flight, and an older reply is discarded once a newer one is underway.
-* **Gemini models**: Google no longer serves Gemini 2.0 Flash. A saved `gemini-2.0-flash` id is rewritten to `gemini-3.8-flash`. Gemini 3 requests omit temperature, which those models reject.
-
-### Bug Fixes
-* **Assistant text on save**: Quotes, apostrophes, and intentional backslashes in assistant settings changed on every save because WordPress slashes form data. They now stay as entered.
-* **Numbered shortcodes**: `[chatbot-n]`, `[assistant-n]`, and `[agent-n]` were registered for every number up to the highest row id. One high id could exhaust memory. Only saved rows are registered now.
-
-## What's new in Version 2.5.5 - Released 2026-11-01
-
-### Bug Fixes
-* **Anthropic replies**: Current Claude models can return a thinking block before the answer. The plugin read only the first block, so a successful reply was replaced with a generic API error. Replies are now taken from the text blocks. Haiku 5.5, Sonnet 5, and Opus 5 turn thinking off so the token cap is available for the answer. Sonnet 5.5 uses between-tools thinking, which does not spend that cap before a normal chat reply.
-* **Anthropic output limit**: Opus 5.5 and Fable keep thinking on, and those thinking tokens count against the max tokens setting. A setting below 4,000 is sent as 4,000 for those models. If the model still uses the whole cap before it writes a reply, the chatbot names the model and asks you to increase the Anthropic max tokens setting.
-
-## What's new in Version 2.5.4 - Released 2026-10-31
-
-### Bug Fixes
-* **Anthropic model list**: The Anthropic model list had become stale. It is now refreshed from the API.
-
-## What's new in Version 2.5.3 - Released 2026-10-29
-
-### Bug Fixes
-* **Transcript download**: Download Transcript now saves a text file in the browser from the conversation shown in that chatbot.
-
-## What's new in Version 2.5.2 - Released 2026-10-28
-
-### Bug Fixes
-* **Retired OpenAI models**: OpenAI retired `gpt-3.5-turbo` and `gpt-image-1` on 23 October 2026, and the plugin was still sending them when no newer model was saved. Chat now uses `gpt-5.6-terra` (or `gpt-5.6-sol` for the old `gpt-4` ids), and images use `gpt-image-2.5-flare`. A saved model that is still available is left as you set it.
 
 ## What's new in Version 2.5.1 - Released 2026-10-19
 

@@ -74,15 +74,14 @@ function chatbot_chatgpt_call_tts_api($api_key, $message, $voice = null, $user_i
         }
     }
 
-    // Generate directory path under the active site's uploads namespace.
-    $audio_dir_path = chatbot_chatgpt_generated_storage_directory( 'audio' );
+    // Generate directory path
+    $audio_dir_path = $chatbot_chatgpt_plugin_dir_path . 'audio/';
 
     // Ensure the directory exists or attempt to create it
-    if ( $audio_dir_path === '' || ! create_directory_and_index_file( $audio_dir_path ) ) {
+    if (!create_directory_and_index_file($audio_dir_path)) {
         // Error handling, e.g., log the error or handle the failure appropriately
         return;
     }
-    $audio_dir_path = rtrim( $audio_dir_path, '/\\' ) . '/';
 
     // Get the audio format option
     $audio_format = esc_attr(get_option('chatbot_chatgpt_audio_output_format', 'mp3'));
@@ -93,10 +92,7 @@ function chatbot_chatgpt_call_tts_api($api_key, $message, $voice = null, $user_i
 
     // Generate the URL of the audio file
     // $audio_file_url = $plugins_url . '/' . $plugin_name . '/audio/' . $audio_file_name;
-    $audio_file_url = chatbot_chatgpt_generated_storage_url( 'audio', $audio_file_name );
-    if ( $audio_file_url === '' ) {
-        return;
-    }
+    $audio_file_url = plugins_url('audio/' . $audio_file_name, $chatbot_chatgpt_plugin_dir_path . 'chatbot-chatgpt');
 
     $audio_output = null;
 
@@ -276,30 +272,15 @@ function chatbot_chatgpt_tts_cap_text( $text, $max ) {
 }
 
 /**
- * Transient key for the last assistant reply this account and tab may read aloud.
- * The cookie alone is not the key. Logout and a new tab use a different key.
+ * Transient key for the last assistant reply this session may read aloud.
  *
- * @param string $session_id Chat session id. Must match the signed visitor cookie.
- * @return string Empty when the actor or tab generation cannot be verified.
+ * @param string $session_id Chat session id.
+ * @return string
  */
 function chatbot_chatgpt_tts_last_reply_key( $session_id ) {
 
-    $session_id = is_string( $session_id ) ? $session_id : '';
-    if ( $session_id === '' || ! function_exists( 'verify_session_ownership' ) || ! verify_session_ownership( $session_id ) ) {
-        return '';
-    }
-    if ( ! function_exists( 'wp_salt' ) || ! function_exists( 'chatbot_chatgpt_active_context_generation' ) ) {
-        return '';
-    }
-
-    $generation = chatbot_chatgpt_active_context_generation( null );
-    if ( $generation === '' ) {
-        return '';
-    }
-
-    $uid = function_exists( 'get_current_user_id' ) ? (int) get_current_user_id() : 0;
-    $actor = $uid > 0 ? 'user:' . $uid : 'anon:' . $session_id;
-    $hash = substr( hash_hmac( 'sha256', 'kchat-tts-v2|' . $actor . '|' . $generation, wp_salt( 'auth' ) ), 0, 32 );
+    $session_id = (string) $session_id;
+    $hash       = function_exists( 'wp_fast_hash' ) ? wp_fast_hash( $session_id ) : hash( 'sha256', $session_id );
 
     return 'chatbot_chatgpt_tts_last_' . $hash;
 
@@ -330,15 +311,7 @@ function chatbot_chatgpt_remember_last_assistant_message( $session_id, $message 
         return;
     }
 
-    $key = chatbot_chatgpt_tts_last_reply_key( $session_id );
-    if ( $key === '' ) {
-        return;
-    }
-
-    set_transient( $key, chatbot_chatgpt_tts_cap_text( $text, 4096 ), 12 * HOUR_IN_SECONDS );
-    if ( function_exists( 'chatbot_chatgpt_remember_private_transient' ) ) {
-        chatbot_chatgpt_remember_private_transient( get_current_user_id(), $key );
-    }
+    set_transient( chatbot_chatgpt_tts_last_reply_key( $session_id ), chatbot_chatgpt_tts_cap_text( $text, 4096 ), 12 * HOUR_IN_SECONDS );
 
 }
 
@@ -350,17 +323,28 @@ function chatbot_chatgpt_remember_last_assistant_message( $session_id, $message 
  */
 function chatbot_chatgpt_get_last_assistant_message_for_read_aloud( $session_id ) {
 
-    $key = chatbot_chatgpt_tts_last_reply_key( $session_id );
-    if ( $key === '' ) {
-        return '';
-    }
-
-    $stored = get_transient( $key );
+    $stored = get_transient( chatbot_chatgpt_tts_last_reply_key( $session_id ) );
     if ( is_string( $stored ) && trim( $stored ) !== '' ) {
         return $stored;
     }
 
-    return '';
+    global $wpdb;
+
+    $table = $wpdb->prefix . 'chatbot_chatgpt_conversation_log';
+    $found = $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( $table ) ) );
+    if ( $found !== $table ) {
+        return '';
+    }
+
+    $text = $wpdb->get_var(
+        $wpdb->prepare(
+            "SELECT message_text FROM {$table} WHERE session_id = %s AND user_type = %s ORDER BY id DESC LIMIT 1",
+            $session_id,
+            'Chatbot'
+        )
+    );
+
+    return is_string( $text ) ? $text : '';
 
 }
 
@@ -390,13 +374,10 @@ function chatbot_chatgpt_read_aloud($message) {
     global $model;
     global $voice;
 
-    $session_id = function_exists( 'chatbot_chatgpt_bound_request_session_id' ) ? chatbot_chatgpt_bound_request_session_id() : '';
-    if ( $session_id === '' || ! function_exists( 'verify_session_ownership' ) || ! verify_session_ownership( $session_id ) ) {
+    $session_id = isset( $_POST['session_id'] ) ? sanitize_text_field( wp_unslash( $_POST['session_id'] ) ) : '';
+    if ( ! function_exists( 'verify_session_ownership' ) || ! verify_session_ownership( $session_id ) ) {
         wp_send_json_error( 'Session ID required.', 403 );
         return;
-    }
-    if ( function_exists( 'chatbot_chatgpt_capture_context_scope_from_request' ) ) {
-        chatbot_chatgpt_capture_context_scope_from_request();
     }
 
     // Speak the last server-produced reply for this session. Ignore posted text.
@@ -507,22 +488,31 @@ function deleteAudioFile($file_id) {
     global $thread_id;
     global $assistant_id;
 
-    $file_id = basename( str_replace( '\\', '/', (string) $file_id ) );
-    $audio_dirs = array();
-    $live_audio = chatbot_chatgpt_generated_storage_directory( 'audio' );
-    if ( $live_audio !== '' ) {
-        $audio_dirs[] = $live_audio;
+    // Generate directory path
+    $audio_dir_path = $chatbot_chatgpt_plugin_dir_path . 'audio/';
+
+    // Ensure the directory exists or attempt to create it
+    if (!create_directory_and_index_file($audio_dir_path)) {
+        // Error handling, e.g., log the error or handle the failure appropriately
+        return;
     }
-    $legacy_audio = chatbot_chatgpt_generated_storage_legacy_directory( 'audio' );
-    if ( $legacy_audio !== '' && is_dir( $legacy_audio ) ) {
-        $audio_dirs[] = $legacy_audio;
+
+    // Strip off just the file name
+    $file_id = basename($file_id);
+
+    // Add the $audio_dir_path to the $file_id
+    $file_id = $audio_dir_path . $file_id;
+
+    // Check if the file exists
+    if (!file_exists($file_id)) {
+        return;
     }
-    foreach ( $audio_dirs as $audio_dir_path ) {
-        $candidate = rtrim( $audio_dir_path, '/\\' ) . '/' . $file_id;
-        if ( is_file( $candidate ) ) {
-            wp_delete_file( $candidate );
-        }
+
+    // Try to delete the file
+    if (!wp_delete_file($file_id)) {
+        return;
     }
+
 }
 add_action( 'chatbot_chatgpt_delete_audio_file', 'deleteAudioFile' );
 
@@ -531,16 +521,8 @@ function chatbot_chatgpt_cleanup_audio_directory() {
 
     global $chatbot_chatgpt_plugin_dir_path;
     
-    $audio_dirs = array( chatbot_chatgpt_generated_storage_directory( 'audio' ) );
-    $legacy_audio = chatbot_chatgpt_generated_storage_legacy_directory( 'audio' );
-    if ( $legacy_audio !== '' && is_dir( $legacy_audio ) ) {
-        $audio_dirs[] = $legacy_audio;
-    }
-    foreach ( $audio_dirs as $audio_dir ) {
-        if ( $audio_dir === '' || ! is_dir( $audio_dir ) ) {
-            continue;
-        }
-    $audio_files = glob( rtrim( $audio_dir, '/\\' ) . '/*' );
+    $audio_dir = $chatbot_chatgpt_plugin_dir_path . 'audio/';
+    $audio_files = glob($audio_dir . '*');
     if (!is_array($audio_files)) {
         $audio_files = array();
     }
@@ -555,6 +537,5 @@ function chatbot_chatgpt_cleanup_audio_directory() {
     }
     // Create the index.php file if it does not exist
     create_directory_and_index_file($audio_dir);
-    }
 }
 add_action('chatbot_chatgpt_cleanup_audio_files', 'chatbot_chatgpt_cleanup_audio_directory');

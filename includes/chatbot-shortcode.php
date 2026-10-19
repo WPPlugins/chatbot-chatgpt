@@ -13,95 +13,6 @@ if ( ! defined( 'WPINC' ) ) {
     die();
 }
 
-/**
- * Encode chatbot settings for embedding inside an HTML script element.
- *
- * Uses HTML-safe JSON hex flags so values cannot close the script tag.
- * Encoding failure yields an empty object literal — never raw PHP output.
- *
- * @param mixed $settings Settings array or value for kchat_settings.
- * @return string JSON object/array literal safe for script embedding.
- */
-function chatbot_chatgpt_encode_kchat_settings_for_script( $settings ) {
-
-    $flags = 0;
-    if ( defined( 'JSON_HEX_TAG' ) ) {
-        $flags |= JSON_HEX_TAG;
-    }
-    if ( defined( 'JSON_HEX_AMP' ) ) {
-        $flags |= JSON_HEX_AMP;
-    }
-    if ( defined( 'JSON_HEX_APOS' ) ) {
-        $flags |= JSON_HEX_APOS;
-    }
-    if ( defined( 'JSON_HEX_QUOT' ) ) {
-        $flags |= JSON_HEX_QUOT;
-    }
-
-    $json = function_exists( 'wp_json_encode' )
-        ? wp_json_encode( $settings, $flags )
-        : json_encode( $settings, $flags );
-
-    if ( ! is_string( $json ) || $json === '' || strtolower( $json ) === 'null' ) {
-        return '{}';
-    }
-
-    return $json;
-
-}
-
-/**
- * Copy an assistants-table row onto shortcode attributes.
- *
- * The model column is not copied. An explicit shortcode model attribute stays
- * separate from a saved row model.
- *
- * @param array $atts Shortcode attributes.
- * @param array $assistant_details Assistants-table row.
- * @return array
- */
-function chatbot_chatgpt_merge_assistant_row_into_atts( $atts, $assistant_details ) {
-
-    if ( ! is_array( $atts ) ) {
-        $atts = array();
-    }
-    if ( ! is_array( $assistant_details ) ) {
-        return $atts;
-    }
-
-    foreach ( $assistant_details as $key => $value ) {
-        if ( 'model' === $key ) {
-            continue;
-        }
-        $atts[ $key ] = $value;
-    }
-
-    return $atts;
-
-}
-
-/**
- * Remember whether this page's model came from the shortcode model attribute.
- *
- * The model transient still holds the value Chat Completions and other
- * providers already use. Responses requests treat that value as an override
- * only when the explicit flag is set. A shortcode without a model attribute
- * clears the flag so a row model or a later global default can apply.
- *
- * @param string $model Model stored for this page and session.
- * @param bool   $explicit True when the shortcode supplied a model attribute.
- * @param mixed  $user_id User id.
- * @param mixed  $page_id Page id.
- * @param mixed  $session_id Session id.
- * @return void
- */
-function chatbot_chatgpt_store_shortcode_model( $model, $explicit, $user_id, $page_id, $session_id ) {
-
-    set_chatbot_chatgpt_transients( 'model', is_string( $model ) ? $model : '', $user_id, $page_id, $session_id, null );
-    set_chatbot_chatgpt_transients( 'model_explicit', ( true === $explicit ) ? '1' : '0', $user_id, $page_id, $session_id, null );
-
-}
-
 // Main Chatbot Shortcode
 function chatbot_chatgpt_shortcode( $atts = [], $content = null, $tag = '' ) {
 
@@ -151,11 +62,11 @@ function chatbot_chatgpt_shortcode( $atts = [], $content = null, $tag = '' ) {
         $kchat_settings['chatbot_chatgpt_model'] = $model_choice;
         $voice_choice = esc_attr(get_option('chatbot_nvidia_voice_option', 'none'));
     } elseif (esc_attr(get_option('chatbot_anthropic_api_enabled', 'No')) == 'Yes') {
-        $model_choice = esc_attr(get_option('chatbot_anthropic_model_choice', chatbot_anthropic_default_model()));
+        $model_choice = esc_attr(get_option('chatbot_anthropic_model_choice', 'claude-3-5-sonnet-latest'));
         $kchat_settings['chatbot_chatgpt_model'] = $model_choice;
         $voice_choice = esc_attr(get_option('chatbot_anthropic_voice_option', 'none'));
     } elseif (esc_attr(get_option('chatbot_google_api_enabled', 'No')) == 'Yes') {
-        $model_choice = esc_attr( chatbot_google_resolve_model() );
+        $model_choice = esc_attr(get_option('chatbot_google_model_choice', 'gemini-2.0-flash'));
         $kchat_settings['chatbot_chatgpt_model'] = $model_choice;
         $voice_choice = esc_attr(get_option('chatbot_google_voice_option', 'none'));
     } elseif (esc_attr(get_option('chatbot_deepseek_api_enabled', 'No')) == 'Yes') {
@@ -179,7 +90,7 @@ function chatbot_chatgpt_shortcode( $atts = [], $content = null, $tag = '' ) {
         $kchat_settings['chatbot_chatgpt_model'] = $model_choice;
         $voice_choice = esc_attr(get_option('chatbot_local_voice_option', 'none'));
     } else {
-        $model_choice = esc_attr( chatbot_chatgpt_resolve_openai_chat_model() );
+        $model_choice = esc_attr(get_option('chatbot_chatgpt_model_choice', 'gpt-3.5-turbo'));
         $kchat_settings['chatbot_chatgpt_model'] = $model_choice;
         $voice_choice = esc_attr(get_option('chatbot_chatgpt_voice_option', 'alloy'));    
     }
@@ -204,8 +115,8 @@ function chatbot_chatgpt_shortcode( $atts = [], $content = null, $tag = '' ) {
     //
     // Model Selection
     //
-    // [chatbot style="floating" model="gpt-5.6-sol"] - Floating style using GPT-5.6 Sol
-    // [chatbot style="embedded" model="gpt-image-2.5-flare"] - Embedded style using GPT Image 2.5 Flare
+    // [chatbot style="floating" model="gpt-4-turbo-preview"] - Floating style using the GPT-4 Turbo Preview model
+    // [chatbot style="embedded" model="dall-e-3"] - Embedded style using the DALL-E 3 model
     // [chatbot style="embedded" model="tts-1"] - Embedded style using the TTS 1 model
     // [chatbot style="embedded" model="tts-1-hd" voice="fable"] - Embedded style using the TTS 1 model with the voice of Fable
 
@@ -219,42 +130,58 @@ function chatbot_chatgpt_shortcode( $atts = [], $content = null, $tag = '' ) {
         $atts[$key] = htmlspecialchars(wp_strip_all_tags($atts[$key] ?? ''), ENT_QUOTES, 'UTF-8');
     }
 
-    // Normalize [assistant-#] and [agent-#] to [chatbot-#].
-    $tag = chatbot_chatgpt_normalize_assistant_shortcode_tag( $tag );
+    // Normalize [assistant-#] to [chatbot-#] - Ver 2.2.6 - 2025 03 07
+    if (strpos($tag, 'assistant-') === 0) {
+        $tag = str_replace('assistant-', 'chatbot-', $tag);
+    }
 
-    // Row 0 means this shortcode did not select an assistants-table row.
-    $assistant_row_id = 0;
-    $numbered_row_selected = false;
-    $numbered_external_id = '';
+    // Normalize [agent-#] to [chatbot-#] - Ver 2.2.6 - 2025 03 07
+    if (strpos($tag, 'agent-') === 0) {
+        $tag = str_replace('agent-', 'chatbot-', $tag);
+    }
 
-    $numbered_request = chatbot_chatgpt_numbered_shortcode_row_request( $tag );
-    if ( null !== $numbered_request ) {
+    // Tag Processing - Ver 2.0.6
+    if (strpos($tag, 'chatbot-') !== false) {
 
-        $assistant_details = get_chatbot_chatgpt_assistant_by_key( $numbered_request );
-        $row_decision = chatbot_chatgpt_decide_shortcode_row( $tag, null, $assistant_details, null );
-        if ( 'unavailable' === $row_decision['result'] ) {
-            if ( ob_get_level() > 0 ) {
-                ob_end_clean();
-            }
-            return esc_html( chatbot_chatgpt_assistant_row_unavailable_message() );
+        // Extract the Assistant ID from the tag
+        $assistant_key = str_replace('chatbot-', '', $tag);
+
+        // Fetch the common name of the Assistant Common Name from the Assistant table
+        $assistant_details = get_chatbot_chatgpt_assistant_by_key($assistant_key);
+
+        // For each key in $assistant_details, set the $atts value
+        foreach ($assistant_details as $key => $value) {
+            $atts[$key] = $value;
         }
 
-        $numbered_row_selected = true;
-        $assistant_row_id = $row_decision['row_id'];
-        $numbered_external_id = $row_decision['external_id'];
-        $assistant_details = $row_decision['row'];
-        $atts = chatbot_chatgpt_merge_assistant_row_into_atts( $atts, $assistant_details );
-        // Keep a real external ID. An empty or unrecognized value stays off the
-        // assistant API and must not be rewritten to the original chatbot here.
-        if ( '' !== $numbered_external_id ) {
-            $atts['assistant'] = $numbered_external_id;
+        // If the assistant_id is null, then set it to original
+        if (empty($assistant_details['assistant_id'])) {
+            $assistant_details['assistant_id'] = 'original';
+        }
+
+        $atts['assistant'] = $assistant_details['assistant_id'];
+
+        // Ensure $assistant_details is an array before proceeding
+        if (!is_array($assistant_details)) {
+            $assistant_details = []; // Initialize as an empty array if not an array
+        }
+
+        // For each key in $assistant_details, set the $atts value
+        foreach ($assistant_details as $key => $value) {
+            $atts[$key] = $value;
+        }
+
+        // Check if 'assistant_id' exists in $assistant_details before accessing it
+        if (isset($assistant_details['assistant_id'])) {
+            $atts['assistant'] = $assistant_details['assistant_id'];
+        } else {
+            $atts['assistant'] = null; // Or set a default value
         }
 
     }
 
-    // If the assistant is not set to 'original', 'primary', or 'alternate' then try to fetch the Assistant details.
-    // A numbered shortcode already selected its row, so a second lookup must not replace it.
-    if ( ! $numbered_row_selected && !empty($atts['assistant']) && strpos($atts['assistant'], 'asst_') === false && strpos($atts['assistant'], 'pmpt_') === false && strpos($atts['assistant'], 'ag:') === false && strpos($atts['assistant'], 'websearch') === false) {
+    // If the assistant is not set to 'original', 'primary', or 'alternate' then try to fetch the Assistant details
+    if ( !empty($atts['assistant']) && strpos($atts['assistant'], 'asst_') === false && strpos($atts['assistant'], 'pmpt_') === false && strpos($atts['assistant'], 'ag:') === false && strpos($atts['assistant'], 'websearch') === false) {
 
         // Initialize the Assistant details
         $assistant_details = [];
@@ -273,16 +200,14 @@ function chatbot_chatgpt_shortcode( $atts = [], $content = null, $tag = '' ) {
 
         } else {
 
-            $atts = chatbot_chatgpt_merge_assistant_row_into_atts( $atts, $assistant_details );
+            foreach ($assistant_details as $key => $value) {
+                $atts[$key] = $value;
+            }
 
             // Set the assistant_id
             $atts['assistant'] = $assistant_details['assistant_id'];
 
             $chatbot_chatgpt_assistant_alias = $assistant_details['assistant_id'];
-            $common_row_id = chatbot_chatgpt_loaded_row_id( $assistant_details );
-            if ( null !== $common_row_id ) {
-                $assistant_row_id = $common_row_id;
-            }
 
         }
 
@@ -345,19 +270,6 @@ function chatbot_chatgpt_shortcode( $atts = [], $content = null, $tag = '' ) {
         }
     }
     $assistant_id = $chatbot_chatgpt_assistant_alias;
-
-    // An unrecognized external ID on a selected row is not an assistant API ID.
-    // Keep the stored value so later validation matches that row. Empty stays "original".
-    if ( $assistant_row_id > 0 && 'original' === $assistant_id ) {
-        $stored_external = $numbered_row_selected ? $numbered_external_id : '';
-        if ( ! $numbered_row_selected && isset( $atts['assistant'] ) && is_string( $atts['assistant'] ) ) {
-            $stored_external = trim( $atts['assistant'] );
-        }
-        if ( '' !== $stored_external ) {
-            $assistant_id = $stored_external;
-            $chatbot_chatgpt_assistant_alias = $stored_external;
-        }
-    }
     
     // Validate and sanitize the audience parameter - Ver 1.9.9
     $valid_audiences = ['all', 'logged-in', 'visitors'];
@@ -394,24 +306,22 @@ function chatbot_chatgpt_shortcode( $atts = [], $content = null, $tag = '' ) {
     }
 
     // Validate and sanitize the model parameter - Ver 1.9.9
-    // Only an explicit model attribute overrides a per-assistant model. Ver 2.5.6
-    $chatbot_chatgpt_model_is_explicit = isset( $atts['model'] );
     if (!isset($atts['model'])) {
 
         $chatbot_ai_platform_choice = esc_attr(get_option('chatbot_ai_platform_choice', 'OpenAI'));
 
         switch ($chatbot_ai_platform_choice) {
             case 'OpenAI':
-                $model = chatbot_chatgpt_resolve_openai_chat_model();
+                $model = esc_attr(get_option('chatbot_chatgpt_model_choice', 'gpt-3.5-turbo'));
                 break;
             case 'NVIDIA':
                 $model = esc_attr(get_option('chatbot_nvidia_model_choice', 'nvidia/llama-3.1-nemotron-51b-instruct'));
                 break;
             case 'Anthropic':
-                $model = esc_attr(get_option('chatbot_anthropic_model_choice', chatbot_anthropic_default_model()));
+                $model = esc_attr(get_option('chatbot_anthropic_model_choice', 'claude-3-5-sonnet-latest'));
                 break;
             case 'Google':
-                $model = esc_attr( chatbot_google_resolve_model() );
+                $model = esc_attr(get_option('chatbot_google_model_choice', 'gemini-2.0-flash'));
                 break;
             case 'DeepSeek':
                 $model = esc_attr(get_option('chatbot_deepseek_model_choice', 'deepseek-chat'));
@@ -429,7 +339,7 @@ function chatbot_chatgpt_shortcode( $atts = [], $content = null, $tag = '' ) {
                 $model = esc_attr(get_option('chatbot_local_model_choice', 'llama3.2-3b-instruct'));
                 break;
             default:
-                $model = chatbot_chatgpt_resolve_openai_chat_model();
+                $model = esc_attr(get_option('chatbot_chatgpt_model_choice', 'gpt-3.5-turbo'));
         }
 
         $kchat_settings['model'] = $model;
@@ -442,13 +352,6 @@ function chatbot_chatgpt_shortcode( $atts = [], $content = null, $tag = '' ) {
     } else {
 
         $model = sanitize_text_field($atts['model']);
-        if ( 'OpenAI' === esc_attr( get_option( 'chatbot_ai_platform_choice', 'OpenAI' ) ) ) {
-            if ( chatbot_chatgpt_is_openai_image_model( $model ) ) {
-                $model = chatbot_chatgpt_resolve_openai_image_model( $model );
-            } else {
-                $model = chatbot_chatgpt_resolve_openai_chat_model( $model );
-            }
-        }
         $kchat_settings['model'] = $model;
         $kchat_settings['chatbot_chatgpt_model_choice'] = $model;
         $assistant_details['model'] = $model;
@@ -608,17 +511,21 @@ function chatbot_chatgpt_shortcode( $atts = [], $content = null, $tag = '' ) {
     set_chatbot_chatgpt_transients( 'assistant_alias' , $chatbot_chatgpt_assistant_alias, $user_id, $page_id, $session_id, null );
     
     set_chatbot_chatgpt_transients( 'assistant_id', $assistant_id, $user_id, $page_id, $session_id, null);
-    set_chatbot_chatgpt_transients( 'assistant_row_id', chatbot_chatgpt_assistant_row_id_storage_string( $assistant_row_id ), $user_id, $page_id, $session_id, null);
     set_chatbot_chatgpt_transients( 'thread_id', $thread_id, $user_id, $page_id, $session_id, null);
 
     set_chatbot_chatgpt_transients( 'additional_instructions', $additional_instructions, $user_id, $page_id, $session_id, null);
 
 
     // Set visitor and logged in user limits - Ver 2.0.1
-    $message_quota = chatbot_chatgpt_actor_message_quota( is_user_logged_in() );
-    $kchat_settings['chatbot_chatgpt_message_limit_setting'] = esc_attr( $message_quota['limit'] );
-    $kchat_settings['chatbot_chatgpt_message_limit_period_setting'] = esc_attr( $message_quota['period'] );
-    $kchat_settings['chatbot_chatgpt_display_message_count'] = esc_attr(get_option('chatbot_chatgpt_display_message_count', 'No'));
+    if (is_user_logged_in()) {
+        $kchat_settings['chatbot_chatgpt_message_limit_setting'] = esc_attr(get_option('chatbot_chatgpt_user_message_limit_setting', '999'));
+        $kchat_settings['chatbot_chatgpt_message_limit_period_setting'] = esc_attr(get_option('chatbot_chatgpt_user_message_limit_period_setting', 'Lifetime'));
+        $kchat_settings['chatbot_chatgpt_display_message_count'] = esc_attr(get_option('chatbot_chatgpt_display_message_count', 'No'));
+    } else {
+        $kchat_settings['chatbot_chatgpt_message_limit_setting'] = esc_attr(get_option('chatbot_chatgpt_visitor_message_limit_setting', '999'));
+        $kchat_settings['chatbot_chatgpt_message_limit_period_setting'] = esc_attr(get_option('chatbot_chatgpt_visitor_message_limit_period_setting', 'Lifetime'));
+        $kchat_settings['chatbot_chatgpt_display_message_count'] = esc_attr(get_option('chatbot_chatgpt_display_message_count', 'No'));
+    }
 
     // Localize the data for the chatbot - Ver 2.1.1.1 - 2024 08 28 - THIS IS THE SPOT
     $kchat_settings = array_merge($kchat_settings, array(
@@ -631,7 +538,6 @@ function chatbot_chatgpt_shortcode( $atts = [], $content = null, $tag = '' ) {
         'session_id' => $session_id,
         'thread_id' => $thread_id,
         'assistant_id' => $assistant_id,
-        'assistant_row_id' => chatbot_chatgpt_assistant_row_id_storage_string( $assistant_row_id ),
         'additional_instructions' => $additional_instructions,
         'model' => $model,
         'voice' => $voice,
@@ -666,15 +572,7 @@ function chatbot_chatgpt_shortcode( $atts = [], $content = null, $tag = '' ) {
 
     // FIXME - $assistant_id is empty - Ver 2.2.6
     if ($use_assistant_name == 'Yes' && !empty($assistant_id) && $assistant_id !== 'original') {
-        // A numbered alias or Common Name selection has already loaded one row.
-        // Use that record's name so another row with the same pmpt_ ID cannot replace it.
-        // A raw assistant="pmpt_..." or "asst_..." leaves common_name empty and keeps the ID lookup.
-        // Azure still resolves through get_chatbot_chatgpt_assistant_name().
-        if ( 'OpenAI' === $chatbot_ai_platform_choice && ! empty( $assistant_details['common_name'] ) && is_string( $assistant_details['common_name'] ) ) {
-            $assistant_name = esc_attr( $assistant_details['common_name'] );
-        } else {
-            $assistant_name = esc_attr(get_chatbot_chatgpt_assistant_name($assistant_id));
-        }
+        $assistant_name = esc_attr(get_chatbot_chatgpt_assistant_name($assistant_id));
         $bot_name = !empty($assistant_name) ? $assistant_name : esc_attr(get_option('chatbot_chatgpt_bot_name', 'Kognetiks Chatbot'));
     } else {
         $bot_name = esc_attr(get_option('chatbot_chatgpt_bot_name', 'Kognetiks Chatbot'));
@@ -692,9 +590,8 @@ function chatbot_chatgpt_shortcode( $atts = [], $content = null, $tag = '' ) {
 
     // Define $kchat_settings_json before it's used in Hot Prompt block - Fix for undefined variable warning
     // Ver 2.4.0 - Fix for undefined $kchat_settings_json variable
-    // Stage 6A.6 — HTML-safe JSON for wp_add_inline_script (same HEX strategy as OUT-007).
     if (!isset($kchat_settings_json)) {
-        $kchat_settings_json = chatbot_chatgpt_encode_kchat_settings_for_script( $kchat_settings );
+        $kchat_settings_json = wp_json_encode($kchat_settings);
     }
 
     // Hot Prompt the Chatbot - Ver 1.9.0
@@ -934,20 +831,17 @@ function chatbot_chatgpt_shortcode( $atts = [], $content = null, $tag = '' ) {
         array( 'nonce_timestamp' => time() * 1000 )
     );
 
-    // Stage 6A.6 — HTML-safe JSON for wp_add_inline_script HTML <script> sinks.
-    $kchat_settings_json = chatbot_chatgpt_encode_kchat_settings_for_script( $kchat_settings );
+    $kchat_settings_json = wp_json_encode($kchat_settings);
     wp_add_inline_script('chatbot-chatgpt-local-js', 'if (typeof kchat_settings === "undefined") { var kchat_settings = ' . $kchat_settings_json . '; } else { kchat_settings = ' . $kchat_settings_json . '; }', 'before');
     wp_add_inline_script('chatbot-chatgpt-js', 'if (typeof kchat_settings === "undefined") { var kchat_settings = ' . $kchat_settings_json . '; } else { kchat_settings = ' . $kchat_settings_json . '; }', 'before');
 
     $kchat_settings['chatbot_chatgpt_avatar_icon_setting'] = esc_attr(get_option('chatbot_chatgpt_avatar_icon_setting', ''));
     $kchat_settings['chatbot_chatgpt_custom_avatar_icon_setting'] = esc_attr(get_option('chatbot_chatgpt_custom_avatar_icon_setting', ''));
 
-    $kchat_settings_script_json = chatbot_chatgpt_encode_kchat_settings_for_script( $kchat_settings );
-
     ?>
     <script type="text/javascript">
         document.addEventListener("DOMContentLoaded", function() {
-            let kchat_settings = <?php echo $kchat_settings_script_json; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- HTML-safe JSON from chatbot_chatgpt_encode_kchat_settings_for_script(). ?>;
+            let kchat_settings = <?php echo json_encode($kchat_settings); ?>;
             if (kchat_settings && typeof kchat_settings === "object") {
                 // Resolve LocalStorage - Ver 2.1.1.1.R2
                 const includeKeys = [
@@ -988,8 +882,7 @@ function chatbot_chatgpt_shortcode( $atts = [], $content = null, $tag = '' ) {
 
     // Speech Recognition - Ver 2.1.5.1
     $chatbot_chatgpt_speech_recognition = esc_attr(get_option('chatbot_chatgpt_speech_recognition', 'No'));
-    // Glyph rendering follows the chatbot instance. Pages without one do not load MathJax.
-    enqueue_mathjax_with_custom_config();
+
 
     // Depending on the style, adjust the output - Ver 1.7.1
     if ($chatbot_chatgpt_display_style == 'embedded') {
@@ -997,17 +890,13 @@ function chatbot_chatgpt_shortcode( $atts = [], $content = null, $tag = '' ) {
         // Store the style and the assistant value - Ver 1.7.2
         set_chatbot_chatgpt_transients( 'display_style' , $chatbot_chatgpt_display_style, $user_id, $page_id, $session_id, null );
         set_chatbot_chatgpt_transients( 'assistant_alias' , $chatbot_chatgpt_assistant_alias, $user_id, $page_id, $session_id, null );
-        chatbot_chatgpt_store_shortcode_model( $model, $chatbot_chatgpt_model_is_explicit, $user_id, $page_id, $session_id );
+        set_chatbot_chatgpt_transients( 'model' , $model, $user_id, $page_id, $session_id, null);
         set_chatbot_chatgpt_transients( 'voice' , $voice, $user_id, $page_id, $session_id, null);
         set_chatbot_chatgpt_transients( 'assistant_name' , $bot_name, $user_id, $page_id, $session_id, null);
         // OUTSIDE THE IF STATEMENT - Ver 2.0.5 - 2024 07 05
         // ob_start();
         ?>
-        <div id="chatbot-chatgpt" style="display: flex;" class="chatbot-embedded-style chatbot-full chatbot-chatgpt-root"<?php
-        if ( function_exists( 'chatbot_chatgpt_conversation_v2_print_widget_attributes' ) ) {
-            chatbot_chatgpt_conversation_v2_print_widget_attributes( $user_id, $session_id, $page_id, $assistant_id, $assistant_row_id );
-        }
-        ?> data-cache-buster="<?php echo esc_attr( (string) time() ); ?>">
+        <div id="chatbot-chatgpt" style="display: flex;" class="chatbot-embedded-style chatbot-full" data-cache-buster="<?php echo esc_attr( (string) time() ); ?>">
         <script>
             jQuery(document).ready(function($) {
                 $('#chatbot-chatgpt').removeClass('chatbot-floating-style').addClass('chatbot-embedded-style');
@@ -1025,7 +914,7 @@ function chatbot_chatgpt_shortcode( $atts = [], $content = null, $tag = '' ) {
             echo '</div>';
         // }
         ?>
-        <div id="chatbot-chatgpt-conversation" class="chatbot-chatgpt-conversation"></div>
+        <div id="chatbot-chatgpt-conversation"></div>
         <div id="chatbot-chatgpt-input">
             <div id="chatbot-chatgpt-input-area">
                 <label for="chatbot-chatgpt-message"></label>
@@ -1129,7 +1018,7 @@ function chatbot_chatgpt_shortcode( $atts = [], $content = null, $tag = '' ) {
                 </button>
             <?php endif; ?>
             <?php if ($chatbot_chatgpt_allow_download_transcript == 'Yes'): ?>
-                <button id="chatbot-chatgpt-download-transcript-btn" class="chatbot-chatgpt-download-transcript-btn" title="Download Transcript">
+                <button id="chatbot-chatgpt-download-transcript-btn" title="Download Transcript">
                     <img decoding="async" src="<?php echo esc_url( chatbot_chatgpt_appearance_icon_path('download_icon') ); ?>" alt="Download Transcript">
                 </button>
             <?php endif; ?>
@@ -1153,21 +1042,17 @@ function chatbot_chatgpt_shortcode( $atts = [], $content = null, $tag = '' ) {
         // Store the style and the assistant value - Ver 1.7.2
         set_chatbot_chatgpt_transients( 'display_style' , $chatbot_chatgpt_display_style, $user_id, $page_id, $session_id, null );
         set_chatbot_chatgpt_transients( 'assistant_alias' , $chatbot_chatgpt_assistant_alias, $user_id, $page_id, $session_id, null );
-        chatbot_chatgpt_store_shortcode_model( $model, $chatbot_chatgpt_model_is_explicit, $user_id, $page_id, $session_id );
+        set_chatbot_chatgpt_transients( 'model' , $model, $user_id, $page_id, $session_id, null);
         set_chatbot_chatgpt_transients( 'voice' , $voice, $user_id, $page_id, $session_id, null);
         set_chatbot_chatgpt_transients( 'assistant_name' , $bot_name, $user_id, $page_id, $session_id, null);
         // OUTSIDE THE IF STATEMENT - Ver 2.0.5 - 2024 07 05
         // ob_start();
         ?>
-        <div id="chatbot-chatgpt" class="chatbot-chatgpt-root"<?php
-        if ( function_exists( 'chatbot_chatgpt_conversation_v2_print_widget_attributes' ) ) {
-            chatbot_chatgpt_conversation_v2_print_widget_attributes( $user_id, $session_id, $page_id, $assistant_id, $assistant_row_id );
-        }
-        ?>>
+        <div id="chatbot-chatgpt">
             <div id="chatbot-chatgpt-header" data-cache-buster="<?php echo esc_attr( (string) time() ); ?>">
                 <div id="chatbot-chatgpt-title" class="title"><?php echo esc_html( wp_strip_all_tags( $bot_name ) ); ?></div>
             </div>
-            <div id="chatbot-chatgpt-conversation" class="chatbot-chatgpt-conversation"></div>
+            <div id="chatbot-chatgpt-conversation"></div>
             <div id="chatbot-chatgpt-input">
                 <div id="chatbot-chatgpt-input-area">
                     <label for="chatbot-chatgpt-message"></label>
@@ -1265,7 +1150,7 @@ function chatbot_chatgpt_shortcode( $atts = [], $content = null, $tag = '' ) {
                     </button>
                 <?php endif; ?>
                 <?php if ($chatbot_chatgpt_allow_download_transcript == 'Yes'): ?>
-                    <button id="chatbot-chatgpt-download-transcript-btn" class="chatbot-chatgpt-download-transcript-btn" title="Download Transcript">
+                    <button id="chatbot-chatgpt-download-transcript-btn" title="Download Transcript">
                         <img decoding="async" src="<?php echo esc_url( chatbot_chatgpt_appearance_icon_path('download_icon') ); ?>" alt="Download Transcript">
                     </button>
                 <?php endif; ?>
@@ -1301,25 +1186,20 @@ function register_chatbot_shortcodes($number_of_shortcodes = null) {
     // Check if the table exists
     $table_exists = $wpdb->get_var("SHOW TABLES LIKE '$table_name'") == $table_name;
 
-    $assistant_ids = array();
     if ($table_exists) {
-        // Register one shortcode per saved row. Do not walk every integer up to MAX(id).
-        // A single high id would otherwise register millions of shortcodes and exhaust memory.
-        $assistant_ids = $wpdb->get_col("SELECT id FROM $table_name");
-        if (!is_array($assistant_ids)) {
-            $assistant_ids = array();
+        // The table exists, proceed with the original query
+        $number_of_shortcodes = $wpdb->get_var("SELECT MAX(id) FROM $table_name");
+
+        // If the query fails for any other reason, set $number_of_shortcodes to 0
+        if ($number_of_shortcodes === NULL || $number_of_shortcodes === FALSE) {
+            $number_of_shortcodes = 0;
         }
+    } else {
+        // The table doesn't exist, set $number_of_shortcodes to 0 directly
+        $number_of_shortcodes = 0;
     }
 
-    $number_of_shortcodes = 0;
-    foreach ($assistant_ids as $assistant_row_id) {
-        $assistant_row_id = absint($assistant_row_id);
-        if ($assistant_row_id > $number_of_shortcodes) {
-            $number_of_shortcodes = $assistant_row_id;
-        }
-    }
-
-    // Update the option with the highest saved row id.
+    // Update the option with the number of shortcodes
     update_option('chatbot_chatgpt_number_of_shortcodes', $number_of_shortcodes);
 
     // Base shortcode names - only register if not already registered
@@ -1336,17 +1216,33 @@ function register_chatbot_shortcodes($number_of_shortcodes = null) {
         }
     }
 
-    $numbered_prefixes = array( 'chatbot-', 'assistant-', 'agent-' );
-    foreach ($assistant_ids as $assistant_row_id) {
-        $assistant_row_id = absint($assistant_row_id);
-        if ($assistant_row_id < 1) {
-            continue;
+    // Register numbered shortcodes dynamically using [chatbot-#] syntax
+    // Only register if not already registered and within the valid range
+    for ($i = 1; $i <= $number_of_shortcodes; $i++) {
+        $shortcode = 'chatbot-' . $i;
+        if (!shortcode_exists($shortcode)) {
+            add_shortcode($shortcode, 'chatbot_chatgpt_shortcode');
+            // error_log('[Chatbot] [chatbot-shortcode.php] Registered shortcode: ' . $shortcode);
         }
-        foreach ($numbered_prefixes as $prefix) {
-            $shortcode = $prefix . $assistant_row_id;
-            if (!shortcode_exists($shortcode)) {
-                add_shortcode($shortcode, 'chatbot_chatgpt_shortcode');
-            }
+    }
+
+    // Register numbered shortcodes dynamically using [assistant-#] syntax
+    // Only register if not already registered and within the valid range
+    for ($i = 1; $i <= $number_of_shortcodes; $i++) {
+        $shortcode = 'assistant-' . $i;
+        if (!shortcode_exists($shortcode)) {
+            add_shortcode($shortcode, 'chatbot_chatgpt_shortcode');
+            // error_log('[Chatbot] [chatbot-shortcode.php]Registered shortcode: ' . $shortcode);
+        }
+    }
+
+    // Register numbered shortcodes dynamically using [agent-#] syntax
+    // Only register if not already registered and within the valid range
+    for ($i = 1; $i <= $number_of_shortcodes; $i++) {
+        $shortcode = 'agent-' . $i;
+        if (!shortcode_exists($shortcode)) {
+            add_shortcode($shortcode, 'chatbot_chatgpt_shortcode');
+            // error_log('[Chatbot] [chatbot-shortcode.php]Registered shortcode: ' . $shortcode);
         }
     }
     
@@ -1442,12 +1338,10 @@ function chatbot_chatgpt_shortcode_enqueue_script() {
     $custom_avatar_icon_setting = esc_attr(get_option('chatbot_chatgpt_custom_avatar_icon_setting', ''));
     $kchat_settings['chatbot_chatgpt_custom_avatar_icon_setting'] = $custom_avatar_icon_setting;
 
-    $kchat_settings_script_json = chatbot_chatgpt_encode_kchat_settings_for_script( $kchat_settings );
-
     ?>
         <script type="text/javascript">
             document.addEventListener("DOMContentLoaded", function() {
-                let kchat_settings = <?php echo $kchat_settings_script_json; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- HTML-safe JSON from chatbot_chatgpt_encode_kchat_settings_for_script(). ?>;
+                let kchat_settings = <?php echo json_encode($kchat_settings); ?>;
                 if (kchat_settings && typeof kchat_settings === "object") {
                     // Resolve LocalStorage - Ver 2.1.1.1.R1
                     const includeKeys = [

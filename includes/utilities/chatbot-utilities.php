@@ -49,7 +49,6 @@ function create_directory_and_index_file($dir_path) {
     }
 
     chatbot_chatgpt_write_no_script_htaccess($dir_path);
-    chatbot_chatgpt_write_private_log_htaccess($dir_path);
 
     // Set directory permissions
     global $wp_filesystem;
@@ -170,98 +169,9 @@ function chatbot_chatgpt_harden_static_directories() {
         return;
     }
 
-    $names = array_merge( chatbot_chatgpt_static_directory_names(), chatbot_chatgpt_private_log_directory_names() );
-    foreach ( $names as $name ) {
+    foreach ( chatbot_chatgpt_static_directory_names() as $name ) {
         create_directory_and_index_file( $chatbot_chatgpt_plugin_dir_path . $name . '/' );
     }
-
-    if ( function_exists( 'chatbot_chatgpt_generated_storage_catalog' ) ) {
-        foreach ( chatbot_chatgpt_generated_storage_catalog() as $slug => $meta ) {
-            if ( empty( $meta['writable'] ) ) {
-                continue;
-            }
-            $dir = chatbot_chatgpt_generated_storage_directory( $slug );
-            if ( $dir !== '' ) {
-                create_directory_and_index_file( $dir );
-            }
-        }
-    }
-}
-
-/**
- * Diagnostic directories. Files in these folders are not meant to be downloaded.
- *
- * @return string[]
- */
-function chatbot_chatgpt_private_log_directory_names() {
-    return array( 'chatbot-logs', 'widget-logs' );
-}
-
-/**
- * Deny every web request for a private log directory.
- * Nginx does not read .htaccess. The comment states the equivalent rule.
- *
- * @return string
- */
-function chatbot_chatgpt_private_log_htaccess_rules() {
-    return <<<'HTA'
-# chatbot-private-log-deny v1
-# Diagnostic logs are not public. Nginx does not read this file. Equivalent:
-# location ^~ /wp-content/plugins/chatbot-chatgpt/chatbot-logs/ { deny all; }
-# location ^~ /wp-content/plugins/chatbot-chatgpt/widget-logs/ { deny all; }
-Options -Indexes
-<IfModule mod_authz_core.c>
-    Require all denied
-</IfModule>
-<IfModule !mod_authz_core.c>
-    Deny from all
-</IfModule>
-HTA;
-}
-
-/**
- * Write the deny-all rule into chatbot-logs or widget-logs.
- *
- * @param string $dir_path Directory path.
- * @return void
- */
-function chatbot_chatgpt_write_private_log_htaccess( $dir_path ) {
-    $normalized = rtrim( str_replace( '\\', '/', (string) $dir_path ), '/' );
-    $base       = basename( $normalized );
-    if ( ! in_array( $base, chatbot_chatgpt_private_log_directory_names(), true ) ) {
-        return;
-    }
-
-    $path  = $normalized . '/.htaccess';
-    $rules = chatbot_chatgpt_private_log_htaccess_rules();
-    if ( file_exists( $path ) ) {
-        $current = file_get_contents( $path );
-        if ( is_string( $current ) && false !== strpos( $current, 'chatbot-private-log-deny v1' ) ) {
-            return;
-        }
-    }
-
-    file_put_contents( $path, $rules );
-}
-
-/**
- * Stable token for a log line. The raw address is not written to disk.
- *
- * @param mixed $ip Address or another log field.
- * @return string
- */
-function chatbot_chatgpt_redact_ip_for_log( $ip ) {
-    $ip = is_string( $ip ) ? trim( $ip ) : '';
-    if ( $ip === '' || $ip === 'unknown' ) {
-        return 'unknown';
-    }
-    if ( ! filter_var( $ip, FILTER_VALIDATE_IP ) ) {
-        return sanitize_text_field( $ip );
-    }
-    if ( ! function_exists( 'wp_salt' ) ) {
-        return 'redacted';
-    }
-    return 'ip_' . substr( hash_hmac( 'sha256', 'kchat-ip-v1|' . $ip, wp_salt( 'auth' ) ), 0, 16 );
 }
 add_action( 'init', 'chatbot_chatgpt_harden_static_directories' );
 
@@ -328,60 +238,73 @@ function chatbot_chatgpt_move_file( $source, $destination, $overwrite = true ) {
 }
 
 /**
- * GPT-5 and later, and the o-series, are reasoning chat models.
- *
- * Chat Completions deprecates max_tokens in favor of max_completion_tokens and
- * says max_tokens is not compatible with o-series models. GPT-5, GPT-6, and
- * later reasoning models reject max_tokens the same way. When reasoning effort
- * is not none, those models also reject temperature and top_p. These requests
- * do not set reasoning_effort, so the API default applies.
- *
- * GPT-4, GPT-4.1, and GPT-4o still accept max_tokens, temperature, and top_p.
- *
- * @param string $model The model name.
- * @return bool
+ * Check if a model requires max_completion_tokens instead of max_tokens
+ * Newer OpenAI models (gpt-5, o1, o3, etc.) require max_completion_tokens
+ * 
+ * @param string $model The model name
+ * @return bool True if model requires max_completion_tokens, false otherwise
  */
-function chatbot_openai_is_reasoning_chat_model( $model ) {
-
-    $model = strtolower( trim( (string) $model ) );
-    if ( '' === $model ) {
-        return false;
+function chatbot_openai_requires_max_completion_tokens($model) {
+    // Models that require max_completion_tokens instead of max_tokens
+    $models_requiring_max_completion_tokens = array(
+        'gpt-5',
+        'gpt-5-',
+        'o1',
+        'o1-',
+        'o3',
+        'o3-',
+    );
+    
+    // Use str_starts_with if available (PHP 8.0+), otherwise use substr
+    foreach ($models_requiring_max_completion_tokens as $prefix) {
+        if (function_exists('str_starts_with')) {
+            if (str_starts_with($model, $prefix)) {
+                return true;
+            }
+        } else {
+            // PHP 7.x compatibility
+            if (substr($model, 0, strlen($prefix)) === $prefix) {
+                return true;
+            }
+        }
     }
-
-    // gpt-5, gpt-5.6-terra, gpt-6-luna, gpt-6.1-sol, and later generations.
-    if ( 1 === preg_match( '/^gpt-(?:[5-9]|[1-9]\d)(?:[.]|-|$)/', $model ) ) {
-        return true;
-    }
-
-    // o1, o3, o4-mini, and later o-series ids.
-    if ( 1 === preg_match( '/^o\d+(?:[.]|-|$)/', $model ) ) {
-        return true;
-    }
-
+    
     return false;
-
 }
 
 /**
- * Check if a model requires max_completion_tokens instead of max_tokens.
- *
- * @param string $model The model name.
- * @return bool True if model requires max_completion_tokens, false otherwise.
+ * Check if a model doesn't support temperature and top_p parameters
+ * Some newer OpenAI models (gpt-5, o1, o3, etc.) use fixed values and don't accept these parameters
+ * 
+ * @param string $model The model name
+ * @return bool True if model doesn't support temperature/top_p, false otherwise
  */
-function chatbot_openai_requires_max_completion_tokens( $model ) {
-
-    return chatbot_openai_is_reasoning_chat_model( $model );
-
-}
-
-/**
- * Check if a model doesn't support temperature and top_p parameters.
- *
- * @param string $model The model name.
- * @return bool True if model doesn't support temperature/top_p, false otherwise.
- */
-function chatbot_openai_doesnt_support_temperature( $model ) {
-
-    return chatbot_openai_is_reasoning_chat_model( $model );
-
+function chatbot_openai_doesnt_support_temperature($model) {
+    // Models that don't support temperature/top_p parameters
+    // gpt-5 only supports the default temperature value (1.0), not custom values
+    // o1 and o3 models use fixed values and don't accept these parameters at all
+    $models_without_temperature = array(
+        'gpt-5',
+        'gpt-5-',
+        'o1',
+        'o1-',
+        'o3',
+        'o3-',
+    );
+    
+    // Use str_starts_with if available (PHP 8.0+), otherwise use substr
+    foreach ($models_without_temperature as $prefix) {
+        if (function_exists('str_starts_with')) {
+            if (str_starts_with($model, $prefix)) {
+                return true;
+            }
+        } else {
+            // PHP 7.x compatibility
+            if (substr($model, 0, strlen($prefix)) === $prefix) {
+                return true;
+            }
+        }
+    }
+    
+    return false;
 }

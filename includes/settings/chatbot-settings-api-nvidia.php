@@ -333,7 +333,7 @@ function chatbot_nvidia_api_settings_init() {
         'chatbot_nvidia_base_url',
         array(
             'type'              => 'string',
-            'sanitize_callback' => 'chatbot_chatgpt_sanitize_nvidia_base_url',
+            'sanitize_callback' => 'esc_url_raw',
         )
     );
     register_setting(
