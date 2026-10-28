@@ -4,7 +4,7 @@
  * Plugin Name: Kognetiks Chatbot
  * Plugin URI:  https://github.com/kognetiks/kognetiks-chatbot
  * Description: This simple plugin adds an AI powered chatbot to your WordPress website.
- * Version:     2.5.1
+ * Version:     2.5.2
  * Author:      Kognetiks.com
  * Author URI:  https://www.kognetiks.com
  * Text Domain: chatbot-chatgpt
@@ -29,7 +29,7 @@
  * along with Kognetiks Chatbot. If not, see https://www.gnu.org/licenses/gpl-3.0.html.
  * 
  * @package chatbot-chatgpt
- * @version 2.5.1
+ * @version 2.5.2
  * @author Kognetiks.com
  */
 if ( !defined( 'ABSPATH' ) ) {
@@ -84,7 +84,7 @@ if ( function_exists( 'chatbot_chatgpt_freemius' ) ) {
     ob_start();
     // Plugin version
     global $chatbot_chatgpt_plugin_version;
-    $chatbot_chatgpt_plugin_version = '2.5.1';
+    $chatbot_chatgpt_plugin_version = '2.5.2';
     // Plugin directory path
     global $chatbot_chatgpt_plugin_dir_path;
     $chatbot_chatgpt_plugin_dir_path = plugin_dir_path( __FILE__ );
@@ -474,7 +474,7 @@ if ( function_exists( 'chatbot_chatgpt_freemius' ) ) {
         'OpenAI'       => array(
             'option'        => 'chatbot_chatgpt_api_enabled',
             'model_option'  => 'chatbot_chatgpt_model_choice',
-            'default_model' => 'gpt-4-1106-preview',
+            'default_model' => 'gpt-5.6-terra',
         ),
         'Azure OpenAI' => array(
             'option'        => 'chatbot_azure_api_enabled',
@@ -532,7 +532,13 @@ if ( function_exists( 'chatbot_chatgpt_freemius' ) ) {
         update_option( $config['option'], ( $platform_name === $chatbot_ai_platform_choice ? 'Yes' : 'No' ) );
     }
     $active = $chatbot_platforms[$chatbot_ai_platform_choice];
-    if ( get_option( $active['model_option'] ) === null ) {
+    // A missing option is false, not null. Only OpenAI is written here; Azure values are deployment names.
+    if ( 'OpenAI' === $chatbot_ai_platform_choice ) {
+        $stored_openai_model = get_option( 'chatbot_chatgpt_model_choice' );
+        if ( false === $stored_openai_model || '' === $stored_openai_model ) {
+            update_option( 'chatbot_chatgpt_model_choice', chatbot_chatgpt_resolve_openai_chat_model( '' ) );
+        }
+    } elseif ( get_option( $active['model_option'] ) === null ) {
         update_option( $active['model_option'], $active['default_model'] );
     }
     // Shared feature defaults: OpenAI keeps read-aloud/voice/uploads, everything else disables them.
@@ -1018,7 +1024,7 @@ if ( function_exists( 'chatbot_chatgpt_freemius' ) ) {
             case 'OpenAI':
                 $api_key = esc_attr( get_option( 'chatbot_chatgpt_api_key' ) );
                 $api_key = chatbot_chatgpt_decrypt_api_key( $api_key );
-                $model = esc_attr( get_option( 'chatbot_chatgpt_model_choice', 'gpt-4-1106-preview' ) );
+                $model = chatbot_chatgpt_resolve_openai_chat_model();
                 break;
             case 'Azure OpenAI':
                 $api_key = esc_attr( get_option( 'chatbot_azure_api_key' ) );
@@ -1066,7 +1072,7 @@ if ( function_exists( 'chatbot_chatgpt_freemius' ) ) {
             default:
                 $api_key = esc_attr( get_option( 'chatbot_chatgpt_api_key' ) );
                 $api_key = chatbot_chatgpt_decrypt_api_key( $api_key );
-                $model = esc_attr( get_option( 'chatbot_chatgpt_model_choice', 'gpt-3.5-turbo' ) );
+                $model = chatbot_chatgpt_resolve_openai_chat_model();
                 break;
         }
         // Retrieve settings from transients (same as main handler) - Ver 2.3.6
@@ -1479,7 +1485,7 @@ if ( function_exists( 'chatbot_chatgpt_freemius' ) ) {
                 $api_key = esc_attr( get_option( 'chatbot_chatgpt_api_key' ) );
                 // Decrypt the API key - Ver 2.2.6
                 $api_key = chatbot_chatgpt_decrypt_api_key( $api_key );
-                $model = esc_attr( get_option( 'chatbot_chatgpt_model_choice', 'gpt-4-1106-preview' ) );
+                $model = chatbot_chatgpt_resolve_openai_chat_model();
                 $kchat_settings['chatbot_chatgpt_model'] = $model;
                 $kchat_settings['model'] = $model;
                 break;
@@ -1555,7 +1561,7 @@ if ( function_exists( 'chatbot_chatgpt_freemius' ) ) {
                 $api_key = esc_attr( get_option( 'chatbot_chatgpt_api_key' ) );
                 // Decrypt the API key - Ver 2.2.6
                 $api_key = chatbot_chatgpt_decrypt_api_key( $api_key );
-                $model = esc_attr( get_option( 'chatbot_chatgpt_model_choice', 'gpt-3.5-turbo' ) );
+                $model = chatbot_chatgpt_resolve_openai_chat_model();
                 $kchat_settings['chatbot_chatgpt_model'] = $model;
                 $kchat_settings['model'] = $model;
                 break;
