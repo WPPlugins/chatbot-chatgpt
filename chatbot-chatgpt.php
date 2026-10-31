@@ -4,14 +4,14 @@
  * Plugin Name: Kognetiks Chatbot
  * Plugin URI:  https://github.com/kognetiks/kognetiks-chatbot
  * Description: This simple plugin adds an AI powered chatbot to your WordPress website.
- * Version:     2.5.3
+ * Version:     2.5.4
  * Author:      Kognetiks.com
  * Author URI:  https://www.kognetiks.com
  * Text Domain: chatbot-chatgpt
  * Domain Path: /languages
  * Network: true
  * Requires at least: 6.0
- * Requires PHP: 7.0
+ * Requires PHP: 8.0
  * License:     GPLv3 or later
  * License URI: https://www.gnu.org/licenses/gpl-30.html
  * 
@@ -29,7 +29,7 @@
  * along with Kognetiks Chatbot. If not, see https://www.gnu.org/licenses/gpl-3.0.html.
  * 
  * @package chatbot-chatgpt
- * @version 2.5.3
+ * @version 2.5.4
  * @author Kognetiks.com
  */
 if ( !defined( 'ABSPATH' ) ) {
@@ -84,7 +84,7 @@ if ( function_exists( 'chatbot_chatgpt_freemius' ) ) {
     ob_start();
     // Plugin version
     global $chatbot_chatgpt_plugin_version;
-    $chatbot_chatgpt_plugin_version = '2.5.3';
+    $chatbot_chatgpt_plugin_version = '2.5.4';
     // Plugin directory path
     global $chatbot_chatgpt_plugin_dir_path;
     $chatbot_chatgpt_plugin_dir_path = plugin_dir_path( __FILE__ );
@@ -172,6 +172,8 @@ if ( function_exists( 'chatbot_chatgpt_freemius' ) ) {
     // Globals - Ver 1.6.5
     require_once plugin_dir_path( __FILE__ ) . 'includes/chatbot-shortcode.php';
     // Shortcode - Ver 1.6.5
+    require_once plugin_dir_path( __FILE__ ) . 'includes/compatibility/chatbot-aioseo-shortcode-compat.php';
+    // AIOSEO shortcode compatibility
     // Include necessary files - Appearance - Ver 1.8.1
     require_once plugin_dir_path( __FILE__ ) . 'includes/appearance/chatbot-settings-appearance-body.php';
     require_once plugin_dir_path( __FILE__ ) . 'includes/appearance/chatbot-settings-appearance-dimensions.php';
@@ -454,7 +456,7 @@ if ( function_exists( 'chatbot_chatgpt_freemius' ) ) {
         'Anthropic'    => array(
             'option'        => 'chatbot_anthropic_api_enabled',
             'model_option'  => 'chatbot_anthropic_model_choice',
-            'default_model' => 'claude-3-5-sonnet-latest',
+            'default_model' => chatbot_anthropic_default_model(),
         ),
         'DeepSeek'     => array(
             'option'        => 'chatbot_deepseek_api_enabled',
@@ -950,7 +952,7 @@ if ( function_exists( 'chatbot_chatgpt_freemius' ) ) {
             case 'Anthropic':
                 $api_key = esc_attr( get_option( 'chatbot_anthropic_api_key' ) );
                 $api_key = chatbot_chatgpt_decrypt_api_key( $api_key );
-                $model = esc_attr( get_option( 'chatbot_anthropic_model_choice', 'claude-3-5-sonnet-latest' ) );
+                $model = esc_attr( get_option( 'chatbot_anthropic_model_choice', chatbot_anthropic_default_model() ) );
                 break;
             case 'DeepSeek':
                 $api_key = esc_attr( get_option( 'chatbot_deepseek_api_key' ) );
@@ -1423,7 +1425,7 @@ if ( function_exists( 'chatbot_chatgpt_freemius' ) ) {
                 $api_key = esc_attr( get_option( 'chatbot_anthropic_api_key' ) );
                 // Decrypt the API key - Ver 2.2.6
                 $api_key = chatbot_chatgpt_decrypt_api_key( $api_key );
-                $model = esc_attr( get_option( 'chatbot_anthropic_model_choice', 'claude-3-5-sonnet-latest' ) );
+                $model = esc_attr( get_option( 'chatbot_anthropic_model_choice', chatbot_anthropic_default_model() ) );
                 $kchat_settings['chatbot_chatgpt_model'] = $model;
                 $kchat_settings['model'] = $model;
                 break;
