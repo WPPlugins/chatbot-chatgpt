@@ -19,7 +19,6 @@ jQuery(document).ready(function ($) {
             'chatbot_erase_nonce',
             'chatbot_queue_nonce',
             'chatbot_tts_nonce',
-            'chatbot_transcript_nonce',
             'chatbot_log_error_nonce',
             'chatbot_unlock_nonce',
             'chatbot_reset_nonce'
@@ -31,6 +30,80 @@ jQuery(document).ready(function ($) {
         }
         kchat_settings.nonce_timestamp = Date.now();
         return true;
+    }
+
+    function chatbotTranscriptActor() {
+        var userId = kchat_settings.user_id === undefined || kchat_settings.user_id === null ? '' : String(kchat_settings.user_id);
+        if (!/^[A-Za-z0-9]{1,64}$/.test(userId)) {
+            return '0';
+        }
+        return userId;
+    }
+
+    function chatbotTranscriptStorageKey(assistantId) {
+        var actor = chatbotTranscriptActor();
+        var browser = (typeof v2BrowserApi === 'function') ? v2BrowserApi() : null;
+        if (browser && typeof browser.legacyStorageKey === 'function') {
+            return browser.legacyStorageKey(assistantId, actor);
+        }
+        if (!/^[A-Za-z0-9]{1,64}$/.test(actor)) {
+            return '';
+        }
+        return 'chatbot_chatgpt_conversation_' + actor + '_' + String(assistantId || '');
+    }
+
+    function chatbotContextScopeKey() {
+        var pageId = kchat_settings.page_id ? String(kchat_settings.page_id) : '';
+        var assistantId = kchat_settings.assistant_id ? String(kchat_settings.assistant_id) : '';
+        return 'chatbot_chatgpt_context_generation_' + chatbotTranscriptActor() + '_' + pageId + '_' + assistantId;
+    }
+
+    function chatbotNewContextGeneration() {
+        var bytes = new Uint8Array(16);
+        if (window.crypto && typeof window.crypto.getRandomValues === 'function') {
+            window.crypto.getRandomValues(bytes);
+        } else {
+            for (var i = 0; i < bytes.length; i++) {
+                bytes[i] = Math.floor(Math.random() * 256);
+            }
+        }
+        var hex = '';
+        for (var j = 0; j < bytes.length; j++) {
+            hex += ('0' + bytes[j].toString(16)).slice(-2);
+        }
+        return hex;
+    }
+
+    function chatbotStoreContextGeneration(generation) {
+        kchat_settings.context_generation = generation;
+        try {
+            sessionStorage.setItem(chatbotContextScopeKey(), generation);
+        } catch (storageError) {
+            // sessionStorage can be blocked. This page still sends the in-memory value.
+        }
+        return generation;
+    }
+
+    function chatbotRotateContextGeneration() {
+        return chatbotStoreContextGeneration(chatbotNewContextGeneration());
+    }
+
+    function chatbotContextGeneration() {
+        var current = kchat_settings.context_generation ? String(kchat_settings.context_generation) : '';
+        if (/^[a-f0-9]{32}$/.test(current)) {
+            return current;
+        }
+        var existing = '';
+        try {
+            existing = sessionStorage.getItem(chatbotContextScopeKey()) || '';
+        } catch (storageError) {
+            existing = '';
+        }
+        if (!/^[a-f0-9]{32}$/.test(existing)) {
+            return chatbotRotateContextGeneration();
+        }
+        kchat_settings.context_generation = existing;
+        return existing;
     }
     
 // Unlock conversation on page load/refresh to prevent stuck locks
@@ -145,6 +218,8 @@ window.resetAllLocks = resetAllLocks;
     let chatbot_chatgpt_Elements = $('#chatbot-chatgpt').hide();
     let messageInput = $('#chatbot-chatgpt-message');
     let conversation = $('#chatbot-chatgpt-conversation');
+    let chatbotSkipV2Save = false;
+    var v2RequestEpochs = {};
     let submitButton = $('#chatbot-chatgpt-submit');
     let chatGptOpenButton = $('#chatgpt-open-btn');
 
@@ -521,7 +596,6 @@ window.resetAllLocks = resetAllLocks;
 
             appendMessage(initialGreeting, 'bot', 'initial-greeting');
             localStorage.setItem('chatbot_chatgpt_opened', 'true');
-            sessionStorage.setItem('chatbot_chatgpt_conversation' + '_' + assistant_id, conversation.html());         
 
         } else {
 
@@ -683,6 +757,121 @@ window.resetAllLocks = resetAllLocks;
         chatEl.style.setProperty('height', newHeight + 'px', 'important');
     }
 
+    function v2BrowserApi() {
+        return window.kognetiksConversationBrowser || null;
+    }
+
+    function v2SessionStorage() {
+        try {
+            return window.sessionStorage;
+        } catch (error) {
+            return null;
+        }
+    }
+
+    function v2RootForElement(element) {
+        if (!element || typeof element.closest !== 'function') {
+            return null;
+        }
+        var root = element.closest('.chatbot-chatgpt-root');
+        if (!root || !root.hasAttribute('data-row-scope')) {
+            return null;
+        }
+        return root;
+    }
+
+    function v2ActiveRoot() {
+        return v2RootForElement(document.getElementById('chatbot-chatgpt'));
+    }
+
+    function v2RootState(root) {
+        var element = root.querySelector('.chatbot-chatgpt-conversation');
+        return {
+            assistantId: root.getAttribute('data-assistant-id') || '',
+            rowScope: root.getAttribute('data-row-scope') || '',
+            generation: root.getAttribute('data-conversation-generation') || '',
+            html: element ? element.innerHTML : ''
+        };
+    }
+
+    function v2SaveRoot(root, html) {
+        var browser = v2BrowserApi();
+        if (!browser || !root) {
+            return false;
+        }
+        var key = browser.storageKey(root.getAttribute('data-assistant-id'), root.getAttribute('data-row-scope'), chatbotTranscriptActor());
+        var encoded = browser.encodeEnvelope(root.getAttribute('data-conversation-generation') || '', html);
+        return browser.storageSet(v2SessionStorage(), key, encoded);
+    }
+
+    function v2ClearRoot(root) {
+        var browser = v2BrowserApi();
+        if (!browser || !root) {
+            return false;
+        }
+        var key = browser.storageKey(root.getAttribute('data-assistant-id'), root.getAttribute('data-row-scope'), chatbotTranscriptActor());
+        browser.storageRemove(v2SessionStorage(), key);
+        root.setAttribute('data-conversation-generation', '');
+        return true;
+    }
+
+    function v2BeginRequest(root) {
+        var browser = v2BrowserApi();
+        if (!browser || !root || typeof browser.beginRequest !== 'function') {
+            return null;
+        }
+        return browser.beginRequest(v2RequestEpochs, root.getAttribute('data-assistant-id'), root.getAttribute('data-row-scope'), chatbotTranscriptActor());
+    }
+
+    function v2InvalidateRoot(root) {
+        var browser = v2BrowserApi();
+        if (!browser || !root || typeof browser.invalidateScope !== 'function') {
+            return false;
+        }
+        return browser.invalidateScope(v2RequestEpochs, root.getAttribute('data-assistant-id'), root.getAttribute('data-row-scope'), chatbotTranscriptActor());
+    }
+
+    function v2SaveConversationElement(element, html) {
+        var root = v2RootForElement(element);
+        if (!root) {
+            return false;
+        }
+        return v2SaveRoot(root, html);
+    }
+
+    function applyV2Reply(meta, visitorText, replyHtml) {
+        var browser = v2BrowserApi();
+        if (!browser || !meta) {
+            return false;
+        }
+        var nodes = document.querySelectorAll('.chatbot-chatgpt-root[data-row-scope]');
+        var previous = conversation;
+        var applied = false;
+        var index;
+        for (index = 0; index < nodes.length; index++) {
+            var plan = browser.planReply(v2RootState(nodes[index]), meta);
+            if (plan === 'ignore') {
+                continue;
+            }
+            var element = nodes[index].querySelector('.chatbot-chatgpt-conversation');
+            if (!element) {
+                continue;
+            }
+            conversation = jQuery(element);
+            if (plan === 'rotate') {
+                conversation.empty();
+                nodes[index].setAttribute('data-conversation-generation', meta.conversation_generation);
+                appendMessage(visitorText, 'user');
+            } else {
+                nodes[index].setAttribute('data-conversation-generation', meta.conversation_generation);
+            }
+            appendMessage(replyHtml, 'bot');
+            applied = true;
+        }
+        conversation = previous;
+        return applied;
+    }
+
     // Function to append message to the conversation
     function appendMessage(message, sender, cssClass) {
 
@@ -720,29 +909,15 @@ window.resetAllLocks = resetAllLocks;
 
         messageElement = $('<div></div>').addClass('chat-message');
 
-        // Convert HTML entities back to their original form
-        let decodedMessage = $('<textarea/>').html(DOMPurify.sanitize(message)).text();
-
-        // Check if the message contains an audio tag
-        if (decodedMessage.includes('<audio')) {
-            // Add the autoplay attribute to the audio tag
-            decodedMessage = decodedMessage.replace('<audio', '<audio autoplay');
+        // One sanitize, then one insertion. Do not decode the sanitized string
+        // back through a textarea; that second parse can revive markup.
+        if (message.indexOf('<audio') !== -1) {
+            message = message.replace(/<audio\b(?![^>]*\bautoplay\b)/gi, '<audio autoplay');
         }
-
-        // Parse the HTML string
-        let parsedHtml = $.parseHTML(decodedMessage);
-
-        // Assuming parsedHtml is the variable containing the parsed HTML elements
-        $(parsedHtml).find('a').addBack('a').attr('target', '_blank');
-
-        // Create a new span element
+        let cleanHtml = DOMPurify.sanitize(message);
         let textElement = $('<span></span>');
-
-        // Iterate over the parsed elements
-        $.each(parsedHtml, function(i, el) {
-            // Append each element to the textElement as HTML
-            textElement.append(el);
-        });
+        textElement.html(cleanHtml);
+        textElement.find('a').attr('target', '_blank');
 
         // Add initial greetings if first time
         if (cssClass) {
@@ -781,25 +956,32 @@ window.resetAllLocks = resetAllLocks;
 
         // Save the conversation locally between bot sessions - Ver 1.2.0
         // if message starts with "Conversation cleared" then clear the conversation - Ver 1.9.3
-        if (message.startsWith('Conversation cleared')) {
-            // Clear the conversation from sessionStorage
-            // console.log('Chatbot: NOTICE: Clearing the conversation');
-            sessionStorage.removeItem('chatbot_chatgpt_conversation' + '_' + assistant_id);
-        } else {
-            // console.log('Chatbot: NOTICE: Saving the conversation');
-            sessionStorage.setItem('chatbot_chatgpt_conversation' + '_' + assistant_id, conversation.html());
+        if (chatbotSkipV2Save) {
+            chatbotSkipV2Save = false;
+        } else if (message.startsWith('Conversation cleared')) {
+            var clearedRoot = v2RootForElement(conversation && conversation[0]);
+            if (!clearedRoot || !v2ClearRoot(clearedRoot)) {
+                if (!clearedRoot) {
+                    try {
+                        sessionStorage.removeItem(chatbotTranscriptStorageKey(assistant_id));
+                    } catch (storageError) {
+                        // sessionStorage can be blocked. The visible clear still stands.
+                    }
+                }
+            }
+        } else if (!v2SaveConversationElement(conversation && conversation[0], conversation.html())) {
+            if (!v2RootForElement(conversation && conversation[0])) {
+                try {
+                    sessionStorage.setItem(chatbotTranscriptStorageKey(assistant_id), conversation.html());
+                } catch (storageError) {
+                    // sessionStorage can be blocked. The visible message still stands.
+                }
+            }
         }
 
-        // MathJax rendering - Ver 2.1.2 - 2024 08 29
-        if (typeof MathJax !== 'undefined') {
-            // console.log("MathJax is loaded.");
-            MathJax.typesetPromise([messageElement[0]])
-                .then(() => {
-                    // console.log("MathJax rendering complete");
-                })
-                .catch((err) => { /* console.log("MathJax rendering failed: ", err); */ });
-        } else {
-            // console.log("MathJax is not loaded.");
+        // MathJax rendering stays inside this chatbot and runs only after ui/safe is active.
+        if (typeof chatbotTypesetMath === 'function') {
+            chatbotTypesetMath(messageElement[0]);
         }
 
     }
@@ -825,6 +1007,11 @@ window.resetAllLocks = resetAllLocks;
     function markdownToHtml(markdown) {
         // Normalize input to string defensively before any string operations
         markdown = toSafeString(markdown);
+
+        // WordPress excerpt-more is "[&hellip;]". Escaping "&" below would show that
+        // entity as literal text. Show a triple ellipsis instead.
+        markdown = markdown.replace(/\[\s*(?:&hellip;|&#0*8230;|&#x0*2026;|\u2026)\s*\]/gi, '...');
+        markdown = markdown.replace(/&hellip;|&#0*8230;|&#x0*2026;/gi, '...');
         
         // Step 1: Process links before any other inline elements
         markdown = markdown.replace(/\[(.*?)\]\((.*?)\)/g, '<a href="$2" target="_blank">$1</a>');
@@ -1053,13 +1240,21 @@ window.resetAllLocks = resetAllLocks;
             return;
         }
 
+        if (message.length > 4000) {
+            appendMessage('Message is too long. Please shorten it and try again.', 'error');
+            return;
+        }
+
         // Get current date and time
         let now = new Date();
         let today = now.toISOString().split('T')[0]; // Format as YYYY-MM-DD
         let lastReset = localStorage.getItem('chatbot_chatgpt_last_reset') || today;
 
         // Options: Hourly, Daily, Weekly, Monthly, Quarterly, Yearly, Lifetime
-        let messageLimitPeriod = localStorage.getItem('chatbot_chatgpt_message_limit_period_setting') || 'Daily';
+        // The saved setting is the display cap. The server is the authority.
+        let messageLimitPeriod = (typeof kchat_settings !== 'undefined' && kchat_settings.chatbot_chatgpt_message_limit_period_setting)
+            || localStorage.getItem('chatbot_chatgpt_message_limit_period_setting')
+            || 'Daily';
 
         if (messageLimitPeriod === 'Hourly') {
             let lastResetHour = localStorage.getItem('chatbot_chatgpt_last_reset_hour') || '';
@@ -1110,7 +1305,10 @@ window.resetAllLocks = resetAllLocks;
         localStorage.setItem('chatbot_chatgpt_message_count', messageCount);
       
         // If messageCount is greater than  messageLimit then don't send the message - Ver 1.9.6
-        let messageLimit = localStorage.getItem('chatbot_chatgpt_message_limit_setting') || 999999;
+        let messageLimit = parseInt((typeof kchat_settings !== 'undefined' && kchat_settings.chatbot_chatgpt_message_limit_setting) || localStorage.getItem('chatbot_chatgpt_message_limit_setting'), 10);
+        if (!messageLimit) {
+            messageLimit = 999;
+        }
         if (messageCount > messageLimit) {
             appendMessage('Oops! You have reached the message limit. Please try again later.', 'error');
             return;
@@ -1138,6 +1336,46 @@ window.resetAllLocks = resetAllLocks;
         let assistant_id = kchat_settings.assistant_id;
         let thread_id = kchat_settings.thread_id;
         let chatbot_chatgpt_force_page_reload = kchat_settings['chatbot_chatgpt_force_page_reload'] || 'No';
+        let chatbotPendingV2Meta = null;
+        let chatbotPendingV2Invalid = false;
+        let v2RequestTicket = v2BeginRequest(v2ActiveRoot());
+
+        function v2PendingReplyBlocked() {
+            var browser = v2BrowserApi();
+            if (!browser || !v2RequestTicket || typeof browser.requestIsCurrent !== 'function') {
+                return false;
+            }
+            if (browser.requestIsCurrent(v2RequestEpochs, v2RequestTicket)) {
+                return false;
+            }
+            if (chatbotPendingV2Meta && typeof browser.scopeEpochKey === 'function') {
+                var responseKey = browser.scopeEpochKey(chatbotPendingV2Meta.assistant_id, chatbotPendingV2Meta.row_scope);
+                if (responseKey && responseKey !== v2RequestTicket.key) {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        function deliverPendingReply() {
+            if (v2PendingReplyBlocked()) {
+                chatbotPendingV2Meta = null;
+                chatbotPendingV2Invalid = false;
+                return false;
+            }
+            if (chatbotPendingV2Meta && applyV2Reply(chatbotPendingV2Meta, message, botResponse)) {
+                chatbotPendingV2Meta = null;
+                chatbotPendingV2Invalid = false;
+                return true;
+            }
+            if (chatbotPendingV2Meta || chatbotPendingV2Invalid) {
+                chatbotPendingV2Meta = null;
+                chatbotPendingV2Invalid = false;
+                return false;
+            }
+            appendMessage(botResponse, 'bot');
+            return true;
+        }
 
         // console.log('Chatbot: NOTICE: user_id: ' + user_id);
         // console.log('Chatbot: NOTICE: page_id: ' + page_id);
@@ -1160,20 +1398,27 @@ window.resetAllLocks = resetAllLocks;
                 return;
             }
 
-            $.ajax({
-            url: kchat_settings.ajax_url,
-            method: 'POST',
-            timeout: timeout_setting, // Example: 10,000ms = 10 seconds
-            data: {
+            let requestData = {
                 action: 'chatbot_chatgpt_send_message',
                 message: message,
                 user_id: user_id, // pass the user ID here
                 page_id: page_id, // pass the page ID here
                 session_id: session_id, // pass the session ID here
                 assistant_id: assistant_id, // pass the assistant/prompt ID for logging and routing
+                context_generation: chatbotContextGeneration(),
                 client_message_id: client_message_id, // pass the client message ID for idempotency
                 chatbot_nonce: kchat_settings.chatbot_message_nonce, // Security: CSRF protection
-            },
+            };
+            // Always send an explicit 0. A missing property is a legacy request, not row 0.
+            if (Object.prototype.hasOwnProperty.call(kchat_settings, 'assistant_row_id')) {
+                requestData.assistant_row_id = String(kchat_settings.assistant_row_id);
+            }
+
+            $.ajax({
+            url: kchat_settings.ajax_url,
+            method: 'POST',
+            timeout: timeout_setting, // Example: 10,000ms = 10 seconds
+            data: requestData,
             headers: {  // Adding headers to prevent caching
                 'Cache-Control': 'no-cache, no-store, must-revalidate',
                 'Pragma': 'no-cache',
@@ -1231,7 +1476,9 @@ window.resetAllLocks = resetAllLocks;
                     // when the actual response comes through
                     // console.log('Chatbot: Queued response detected - botResponse set to null');
                 } else {
-                    botResponse = response.data;
+                    chatbotPendingV2Meta = v2BrowserApi() ? v2BrowserApi().replyMeta(response.data) : null;
+                    chatbotPendingV2Invalid = !chatbotPendingV2Meta && !!response.data && typeof response.data === 'object' && !response.data.queued;
+                    botResponse = chatbotPendingV2Meta ? chatbotPendingV2Meta.message : response.data;
                     // Normalize to string before any string operations
                     botResponse = toSafeString(botResponse);
                     // console.log('Chatbot: Non-queued response - botResponse set to:', botResponse);
@@ -1239,7 +1486,13 @@ window.resetAllLocks = resetAllLocks;
 
                 // Jan/local errors come back as success + "Error: ..." — show immediately and stop
                 if (botResponse && botResponse.startsWith('Error')) {
-                    appendMessage(botResponse, 'error');
+                    if (!v2PendingReplyBlocked() && !chatbotPendingV2Meta && !chatbotPendingV2Invalid) {
+                        appendMessage(botResponse, 'error');
+                    } else if (!v2PendingReplyBlocked() && chatbotPendingV2Meta) {
+                        applyV2Reply(chatbotPendingV2Meta, message, botResponse);
+                    }
+                    chatbotPendingV2Meta = null;
+                    chatbotPendingV2Invalid = false;
                     botResponse = '';
                     removeTypingIndicator();
                     submitButton.prop('disabled', false);
@@ -1358,6 +1611,8 @@ window.resetAllLocks = resetAllLocks;
                                         user_id: user_id,
                                         page_id: page_id,
                                         session_id: session_id,
+                                        assistant_id: assistant_id,
+                                        context_generation: chatbotContextGeneration(),
                                         client_message_id: client_message_id,
                                         chatbot_nonce: kchat_settings.chatbot_message_nonce,
                                     },
@@ -1381,7 +1636,9 @@ window.resetAllLocks = resetAllLocks;
                                         if (isQueued) {
                                             botResponse = null;
                                         } else {
-                                            botResponse = response.data;
+                                            chatbotPendingV2Meta = v2BrowserApi() ? v2BrowserApi().replyMeta(response.data) : null;
+                                            chatbotPendingV2Invalid = !chatbotPendingV2Meta && !!response.data && typeof response.data === 'object' && !response.data.queued;
+                                            botResponse = chatbotPendingV2Meta ? chatbotPendingV2Meta.message : response.data;
                                             // Normalize to string before string operations
                                             botResponse = toSafeString(botResponse);
                                             if (kchat_settings.chatbot_chatgpt_message_limit_setting === 'Yes') {
@@ -1411,8 +1668,7 @@ window.resetAllLocks = resetAllLocks;
                                         if (!isQueuedResponse) {
                                             removeTypingIndicator();
                                         }
-                                        if (botResponse) {
-                                            appendMessage(botResponse, 'bot');
+                                        if (botResponse && deliverPendingReply()) {
                                             // Execute any custom JavaScript in the response
                                             executeCustomJavaScript();
                                         }
@@ -1436,6 +1692,21 @@ window.resetAllLocks = resetAllLocks;
                             botResponse = '';
                         }
                     });
+                } else if (jqXHR.status === 400 || jqXHR.status === 429) {
+                    let errorMsg = jqXHR.status === 429
+                        ? 'Rate limit exceeded. Please wait before sending another message.'
+                        : 'Message is too long. Please shorten it and try again.';
+                    if (jqXHR.responseText) {
+                        const payload = tryParseJSON(jqXHR.responseText);
+                        if (payload) {
+                            const serverMessage = toSafeString(payload.data?.message || payload.message || payload.data || payload);
+                            if (serverMessage) {
+                                errorMsg = serverMessage;
+                            }
+                        }
+                    }
+                    appendMessage(errorMsg, 'error');
+                    botResponse = '';
                 } else {
                     // Extract error message safely from response
                     let errorMsg = 'Oops! Something went wrong on our end. Please try again later.';
@@ -1473,13 +1744,12 @@ window.resetAllLocks = resetAllLocks;
                 const isQueuedResponse = ajaxResponse && ajaxResponse.data && typeof ajaxResponse.data === 'object' && ajaxResponse.data.queued;
                 removeTypingIndicator();
 
-                if (isQueuedResponse && ajaxResponse.data.message) {
+                if (isQueuedResponse && ajaxResponse.data.message && !v2PendingReplyBlocked()) {
                     appendMessage(toSafeString(ajaxResponse.data.message), 'bot');
                 }
 
-                if (botResponse) {
+                if (botResponse && deliverPendingReply()) {
                     // console.log('Chatbot: Appending botResponse:', botResponse);
-                    appendMessage(botResponse, 'bot');
                     // FIXME - Add custom JS to the bot's response - Ver 2.0.9
                     // Append custom JS to the bot's response - Ver 2.0.9
                     if (typeof appendCustomJsToBotResponse === 'function') {
@@ -1564,77 +1834,27 @@ window.resetAllLocks = resetAllLocks;
         }
     });
 
-    // Add the click event listener to the download transcript button - Ver 1.9.9
-    $('#chatbot-chatgpt-download-transcript-btn').on('click', function(e) {
-        e.preventDefault();  // Prevent the default action of the button (if needed)
-        // console.log('Chatbot: NOTICE: Button clicked: Downloading transcript');  // Optional: Log to console
-    
-        let conversationContent = $('#chatbot-chatgpt-conversation').html();  // Get the HTML content
-        let button = $(this);  // Store a reference to the button
-    
-        $.ajax({
-            url: kchat_settings.ajax_url,
-            method: 'POST',
-            data: {
-                action: 'chatbot_chatgpt_download_transcript',
-                user_id: kchat_settings.user_id,
-                page_id: kchat_settings.page_id,
-                conversation_content: conversationContent,  // Send the conversation content
-                chatbot_nonce: kchat_settings.chatbot_transcript_nonce // Security: CSRF protection
-            },
-            beforeSend: function () {
-                // Show typing indicator and disable submit button
-                // Replace these functions with your own
-                showTypingIndicator();
-                $('#submit-button').prop('disabled', true);
-            },
-            success: function(response) {
-                if (response.success && response.data) {
-                    // let link = document.createElement('a');
-                    // link.href = response.data;
-                    // link.download = ''; // Optionally set the filename
-                    // document.body.appendChild(link);
-                    // // Refactored to use MouseEvent - Ver 2.0.5 - 2024 07 06
-                    // // link.click();
-                    // link.dispatchEvent(new MouseEvent('click')); // Use MouseEvent to simulate click
-                    // document.body.removeChild(link);
-
-                    let link = document.createElement('a');
-                    link.href = sanitizeUrl(response.data); // Sanitize the URL
-                    link.download = ''; // Optionally set the filename
-                    document.body.appendChild(link);
-                    // Refactored to use MouseEvent - Ver 2.0.5 - 2024 07 06
-                    // link.click();
-                    link.dispatchEvent(new MouseEvent('click')); // Use MouseEvent to simulate click
-                    document.body.removeChild(link);
-
-                } else {
-                    // console.error('Chatbot: ERROR: Download URL not provided or error in response.');
-                    // console.error(response.data || 'No additional error data.');
-                    appendMessage('Oops! There was a problem downloading the transcript. Please try again later.', 'error');
-                }
-            },
-            error: function(jqXHR, status, error) {
-                // Handle AJAX errors
-                appendMessage('Error: ' + error, 'error');
-                appendMessage('Oops! There was a problem downloading the transcript. Please try again later.', 'error');
-            },
-            complete: function () {
-                // Remove typing indicator and enable submit button
-                // Replace these functions with your own
-                removeTypingIndicator();
-                $('#submit-button').prop('disabled', false);
-                button.trigger('blur');  // Remove focus from the button
-            },
-        });
+    // Download the displayed conversation of the clicked chatbot, including
+    // Knowledge Navigator text shown in that conversation. Nothing is uploaded
+    // and no public file is created.
+    $(document).on('click', '#chatbot-chatgpt-download-transcript-btn, .chatbot-chatgpt-download-transcript-btn', function(e) {
+        e.preventDefault();
+        let button = $(this);
+        let download = window.kognetiksTranscriptDownload;
+        let transcriptText = download && typeof download.transcriptForButton === 'function'
+            ? download.transcriptForButton(this)
+            : null;
+        let filename = download && transcriptText !== null && typeof download.transcriptFilename === 'function'
+            ? download.transcriptFilename(new Date())
+            : '';
+        let started = transcriptText !== null && download && typeof download.startTextDownload === 'function'
+            ? download.startTextDownload(transcriptText, filename)
+            : false;
+        if (!started) {
+            appendMessage('Oops! There was a problem downloading the transcript. Please try again later.', 'error');
+        }
+        button.trigger('blur');
     });
-
-    function sanitizeUrl(url) {
-        // A simple implementation could check for a valid protocol (http or https)
-        // This is a basic example and might need to be expanded based on your requirements
-        const urlPattern = /^https?:\/\/[^ "]+$/;
-        return urlPattern.test(url) ? url : 'about:blank'; // Use 'about:blank' if the URL is invalid
-    }
 
     // Read Out Loud - Ver 1.9.5
     $('#chatbot-chatgpt-text-to-speech-btn').on('click', function(e) {
@@ -1665,6 +1885,7 @@ window.resetAllLocks = resetAllLocks;
                 user_id: kchat_settings.user_id,
                 page_id: kchat_settings.page_id,
                 session_id: kchat_settings.session_id,
+                context_generation: chatbotContextGeneration(),
                 chatbot_nonce: kchat_settings.chatbot_tts_nonce // Security: CSRF protection
             },
             beforeSend: function () {
@@ -2142,6 +2363,7 @@ window.resetAllLocks = resetAllLocks;
                 user_id: user_id, // pass the user ID here
                 page_id: page_id, // pass the page ID here
                 session_id: session_id, // pass the session
+                context_generation: chatbotContextGeneration(),
                 thread_id: thread_id, // pass the thread ID
                 assistant_id: assistant_id, // pass the assistant ID
                 chatbot_chatgpt_force_page_reload: chatbot_chatgpt_force_page_reload, // pass the force page reload setting
@@ -2152,7 +2374,18 @@ window.resetAllLocks = resetAllLocks;
                 submitButton.prop('disabled', true);
             },
             success: function(response) {
-                sessionStorage.removeItem('chatbot_chatgpt_conversation' + '_' + assistant_id); // Clear the last response from sessionStorage
+                var clearedRoot = v2ActiveRoot();
+                chatbotRotateContextGeneration();
+                if (clearedRoot) {
+                    v2ClearRoot(clearedRoot);
+                    v2InvalidateRoot(clearedRoot);
+                } else {
+                    try {
+                        sessionStorage.removeItem(chatbotTranscriptStorageKey(assistant_id));
+                    } catch (storageError) {
+                        // sessionStorage can be blocked. The server clear still stands.
+                    }
+                }
                 // DIAG - Diagnostics - Ver 2.4.5
                 // console.log('Chatbot: NOTICE: Removing conversation from sessionStorage');
                 // console.log('Chatbot: SUCCESS:', response.data);
@@ -2389,7 +2622,36 @@ window.resetAllLocks = resetAllLocks;
 
         // If conversation_continuation is enabled, load the conversation from local storage - Ver 2.0.7
         if (kchat_settings.chatbot_chatgpt_conversation_continuation === 'On') {
-            storedConversation = sessionStorage.getItem('chatbot_chatgpt_conversation' + '_' + assistant_id);
+            var continuationRoot = v2ActiveRoot();
+            var continuationBrowser = v2BrowserApi();
+            if (continuationRoot && continuationBrowser) {
+                var continuationNodes = document.querySelectorAll('.chatbot-chatgpt-root[data-row-scope]');
+                var continuationIndex;
+                for (continuationIndex = 0; continuationIndex < continuationNodes.length; continuationIndex++) {
+                    var continuationState = v2RootState(continuationNodes[continuationIndex]);
+                    var continuationKey = continuationBrowser.storageKey(continuationState.assistantId, continuationState.rowScope, chatbotTranscriptActor());
+                    var continuationRaw = continuationBrowser.storageGet(v2SessionStorage(), continuationKey);
+                    var continuationEnvelope = continuationBrowser.readEnvelope(continuationRaw);
+                    var continuationAuthority = continuationState.generation;
+                    if (!continuationAuthority && continuationEnvelope) {
+                        continuationAuthority = continuationEnvelope.generation;
+                    }
+                    var continuationHtml = continuationBrowser.restoredHtml(continuationRaw, continuationAuthority);
+                    var continuationElement = continuationNodes[continuationIndex].querySelector('.chatbot-chatgpt-conversation');
+                    if (continuationHtml && continuationElement && continuationElement !== conversation[0] && typeof DOMPurify !== 'undefined') {
+                        continuationElement.innerHTML = DOMPurify.sanitize(continuationHtml);
+                    }
+                    if (continuationNodes[continuationIndex] === continuationRoot) {
+                        storedConversation = continuationHtml;
+                    }
+                }
+            } else {
+                try {
+                    storedConversation = sessionStorage.getItem(chatbotTranscriptStorageKey(assistant_id));
+                } catch (storageError) {
+                    storedConversation = '';
+                }
+            }
             
             // Check if storedConversation is not null before trying to replace
             if (storedConversation) {
@@ -2402,6 +2664,10 @@ window.resetAllLocks = resetAllLocks;
                 // console.warn('Chatbot: WARNING: No conversation found in session storage.');
             }
         }
+
+        // This tab keeps its generation across refresh. Clear starts a new one.
+        // Another account uses a different key, so it starts its own generation.
+        chatbotContextGeneration();
 
         if (storedConversation) {
  
@@ -2422,12 +2688,10 @@ window.resetAllLocks = resetAllLocks;
             setTimeout(scrollToBottom, 0);
             removeTypingIndicator();
 
-            // Re-render MathJax for any formulas in the stored conversation - Ver 2.1.2 - 2024 08 29
-            MathJax.typesetPromise([conversation[0]])
-            .then(() => {
-                // console.log("MathJax re-rendering complete for stored conversation");
-            })
-            .catch((err) => { /* console.error("Chatbot: ERROR: MathJax re-rendering failed: ", err); */ });
+            // Re-render MathJax inside the stored conversation only.
+            if (typeof chatbotTypesetMath === 'function' && conversation && conversation[0]) {
+                chatbotTypesetMath(conversation[0]);
+            }
 
         } else {
 

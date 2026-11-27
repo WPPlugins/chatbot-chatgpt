@@ -19,6 +19,32 @@ if ( ! defined( 'WPINC' ) ) {
     die();
 }
 
+/**
+ * Plain excerpt text safe to append to a chat reply.
+ *
+ * WordPress auto-excerpts end in the excerpt-more string "[&hellip;]".
+ * The chatbot renderer escapes "&", so that marker would appear as the
+ * literal text [&hellip;]. Turn it into a triple ellipsis, and decode any
+ * other entities so they are not escaped a second time.
+ *
+ * @param string $post_excerpt Excerpt HTML or text from get_the_excerpt().
+ * @return string
+ */
+function chatbot_chatgpt_normalize_excerpt_for_chat( $post_excerpt ) {
+
+    if ( ! is_string( $post_excerpt ) || $post_excerpt === '' ) {
+        return '';
+    }
+
+    $post_excerpt = html_entity_decode( $post_excerpt, ENT_QUOTES | ENT_HTML5, 'UTF-8' );
+    $post_excerpt = html_entity_decode( $post_excerpt, ENT_QUOTES | ENT_HTML5, 'UTF-8' );
+    $post_excerpt = wp_strip_all_tags( $post_excerpt );
+    $post_excerpt = preg_replace( '/\[\s*(?:\x{2026}|&hellip;|&#0*8230;|&#x0*2026;|\.{3})\s*\]/iu', '...', $post_excerpt );
+
+    return trim( (string) $post_excerpt );
+
+}
+
 function chatbot_chatgpt_enhance_with_tfidf($message) {
 
     global $wpdb;
@@ -50,16 +76,18 @@ function chatbot_chatgpt_enhance_with_tfidf($message) {
     foreach ($results as $result) {
 
         if (is_array($result) && isset($result['title'], $result['url'], $result['ID'])) {
+            $title = esc_html( (string) $result['title'] );
+            $url   = esc_url( (string) $result['url'] );
             if ('yes' == $include_title) {
-                $links[] = "<li>[" . $result['title'] . "](" . $result['url'] . ")</li>";
+                $links[] = "<li>[" . $title . "](" . $url . ")</li>";
             } else {
-                $links[] = "[here](" . $result['url'] . ")";
+                $links[] = "[here](" . $url . ")";
             }
 
             if ($include_post_or_page_excerpt == 'Yes') {
-                $post_excerpt = get_the_excerpt($result['ID']);
+                $post_excerpt = chatbot_chatgpt_normalize_excerpt_for_chat( get_the_excerpt( $result['ID'] ) );
                 if (!empty($post_excerpt)) {
-                    $links[] = "<li>" . $post_excerpt . "</li>";
+                    $links[] = "<li>" . esc_html( $post_excerpt ) . "</li>";
                 }
             }
         }
@@ -180,6 +208,9 @@ function chatbot_chatgpt_enhance_with_tfidf_deprecated($message) {
         // Check if matches are found
         if ($rows) {
             foreach ($rows as $row) {
+                if ( ! chatbot_chatgpt_is_post_eligible_for_knowledge( (int) $row->pid ) ) {
+                    continue;
+                }
                 
                 $result_key = hash('sha256', $row->url);
                 if (!isset($results[$result_key])) {
@@ -229,7 +260,7 @@ function chatbot_chatgpt_enhance_with_tfidf_deprecated($message) {
             }
 
             if ($include_post_or_page_excerpt == 'Yes') {
-                $post_excerpt = get_the_excerpt($result->ID);
+                $post_excerpt = chatbot_chatgpt_normalize_excerpt_for_chat( get_the_excerpt( $result->ID ) );
                 if (!empty($post_excerpt)) {
                     $links[] = "<li>" . $post_excerpt . "</li>";
                 }

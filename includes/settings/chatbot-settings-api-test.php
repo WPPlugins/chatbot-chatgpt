@@ -34,7 +34,7 @@ if ( ! defined( 'WPINC' ) ) {
         // Decrypt the API key - Ver 2.2.6
         $api_key = chatbot_chatgpt_decrypt_api_key($api_key);
         // Model and message for testing
-        $model = esc_attr(get_option('chatbot_chatgpt_model_choice', 'gpt-3.5-turbo'));
+        $model = chatbot_chatgpt_resolve_openai_chat_model();
         $updated_status = kchat_fetch_api_status($api_key, $model);
         update_option('chatbot_chatgpt_api_status', $updated_status);
     } elseif ($chatbot_chatbot_ai_platform_choice == 'NVIDIA') {
@@ -52,7 +52,7 @@ if ( ! defined( 'WPINC' ) ) {
         // Decrypt the API key - Ver 2.2.6
         $api_key = chatbot_chatgpt_decrypt_api_key($api_key);
         // Model and message for testing
-        $model = esc_attr(get_option('chatbot_anthropic_model_choice', 'claude-3-5-sonnet-latest'));
+        $model = esc_attr(get_option('chatbot_anthropic_model_choice', chatbot_anthropic_default_model()));
         $updated_status = kchat_fetch_api_status($api_key, $model);
         update_option('chatbot_anthropic_api_status', $updated_status);
     } elseif ($chatbot_chatbot_ai_platform_choice == 'Mistral') {
@@ -79,7 +79,7 @@ if ( ! defined( 'WPINC' ) ) {
         // Decrypt the API key - Ver 2.2.6
         $api_key = chatbot_chatgpt_decrypt_api_key($api_key);
         // Model and message for testing
-        $model = esc_attr(get_option('chatbot_google_model_choice', 'gemini-2.0-flash'));
+        $model = esc_attr( chatbot_google_resolve_model() );
         $updated_status = kchat_fetch_api_status($api_key, $model);
         update_option('chatbot_google_api_status', $updated_status);
     } elseif ($chatbot_chatbot_ai_platform_choice == 'Markov Chain') {
@@ -125,7 +125,7 @@ function kchat_fetch_api_status($api_key, $model) {
             $api_key = chatbot_chatgpt_decrypt_api_key($api_key);
 
             // Model and message for testing
-            $model = esc_attr(get_option('chatbot_chatgpt_model_choice', 'chatgpt-4o-latest'));
+            $model = chatbot_chatgpt_resolve_openai_chat_model();
 
             // The current API URL endpoint
             // $api_url = 'https://api.openai.com/v1/chat/completions';
@@ -280,12 +280,14 @@ function kchat_fetch_api_status($api_key, $model) {
 
             update_option('chatbot_anthropic_api_status', 'API Error Type: Status Unknown');
             $api_key = esc_attr(get_option('chatbot_anthropic_api_key', 'NOT SET'));
+            // Decrypt the API key - Ver 2.2.6
+            $api_key = chatbot_chatgpt_decrypt_api_key($api_key);
             
             // Model and message for testing
-            $model = esc_attr(get_option('chatbot_anthropic_model_choice', 'claude-3-5-sonnet-latest'));
+            $model = esc_attr(get_option('chatbot_anthropic_model_choice', chatbot_anthropic_default_model()));
+            $model = chatbot_anthropic_resolve_model($model);
             
-            // The current ChatGPT API URL endpoint for chatgpt-4o-latest
-            $api_url = ' https://api.anthropic.com/v1/messages';
+            $api_url = get_chat_completions_api_url();
 
             // Set the headers
             $headers = array(
@@ -294,10 +296,11 @@ function kchat_fetch_api_status($api_key, $model) {
                 'Content-Type' => 'application/json'
             );
 
-            // Set the body
+            // Set the body. max_tokens covers thinking and text, so up-front thinking is turned off.
+            // Models that keep thinking on use at least 4000 so the test reply is not crowded out.
             $body = array(
                 'model' => $model,
-                'max_tokens' => 100,
+                'max_tokens' => chatbot_anthropic_output_token_cap($model, 100),
                 'system' => 'You are a helpful assistant.',
                 'messages' => array(
                     array(
@@ -306,21 +309,15 @@ function kchat_fetch_api_status($api_key, $model) {
                     )
                 )
             );
+            $thinking = chatbot_anthropic_thinking_config($model);
+            if (is_array($thinking)) {
+                $body['thinking'] = $thinking;
+            }
 
             // Encode the body
             $body = json_encode($body);
 
             $timeout = esc_attr(get_option('chatbot_anthropic_timeout_setting', 240 ));
-
-            // Call the API
-            $response = wp_remote_post($api_url, array(
-                'headers' => $headers,
-                'body' => $body,
-                'timeout' => $timeout,
-            ));
-
-            // Get the response body
-            // $response_data = json_decode(wp_remote_retrieve_body($response));
 
             // API Call
             $response = wp_remote_post($api_url, array(
@@ -351,19 +348,21 @@ function kchat_fetch_api_status($api_key, $model) {
                 // Handle error response
                 $updated_status = 'API Error Type: ' . $error_type . ' Message: ' . $error_message;
             
-            } elseif (isset($response_data['type']) && $response_data['type'] === 'message') {
+            } elseif (isset($response_data['type']) && $response_data['type'] === 'message' && '' !== chatbot_anthropic_response_text($response_data)) {
 
-                // Handle successful response
-                $content_type = $response_data['content'][0]['type'] ?? 'Unknown Content Type';
-                $content_text = $response_data['content'][0]['text'] ?? 'No content available.';
-            
-                // Handle successful response
+                // Handle successful response. Text may follow a thinking block.
                 $updated_status = 'Success: Connection to the ' . $chatbot_ai_platform_choice . ' API was successful!';
 
             } else {
 
-                // Handle unexpected response structure
-                $updated_status = 'Error: Unexpected response format from the ' . $chatbot_ai_platform_choice . ' API. Please check Settings for a valid API key or your ' . $chatbot_ai_platform_choice . ' account for additional information.';
+                $stop_reason = (is_array($response_data) && isset($response_data['stop_reason']) && is_string($response_data['stop_reason'])) ? sanitize_text_field($response_data['stop_reason']) : '';
+                $limit_message = chatbot_anthropic_empty_reply_message($model, $stop_reason);
+                if ('' !== $limit_message) {
+                    $updated_status = $limit_message;
+                } else {
+                    // Handle unexpected response structure
+                    $updated_status = 'Error: Unexpected response format from the ' . $chatbot_ai_platform_choice . ' API. Please check Settings for a valid API key or your ' . $chatbot_ai_platform_choice . ' account for additional information.';
+                }
 
             }
             
@@ -571,10 +570,10 @@ function kchat_fetch_api_status($api_key, $model) {
             $api_key = chatbot_chatgpt_decrypt_api_key($api_key);
             
             // Model and message for testing
-            $model = esc_attr(get_option('chatbot_google_model_choice', 'gemini-2.0-flash'));
+            $model = esc_attr( chatbot_google_resolve_model() );
             
             // Get the base URL from settings
-            $google_base_url = esc_attr(get_option('chatbot_google_base_url', 'https://generativelanguage.googleapis.com/v1beta'));
+            $google_base_url = chatbot_chatgpt_get_provider_base_url( 'chatbot_google_base_url', 'https://generativelanguage.googleapis.com/v1beta' );
             $google_base_url = rtrim($google_base_url, '/');
             
             // Remove /models if present to ensure we have just the base URL

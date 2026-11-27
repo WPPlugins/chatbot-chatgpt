@@ -40,14 +40,25 @@ The **Kognetiks Chatbot** plugin relies on external AI services to provide chatb
 
 **NOTE**: You are responsible for any fees associated with the use of the selected AI platform. Be sure to review each provider's pricing and usage policies before proceeding.
 
-## Introducing the Sentential Context Model - BETA FEATURE OFFERING
+## Third-Party Libraries
 
-The **Kognetiks Chatbot** plugin now includes a novel feature: the Sentential Context Model.  This new **beta feature** allows the chatbot to generate intelligent responses by leveraging your website's content - no AI platform connection required.  It's perfect for localized use or content-focused applications, this feature makes the chatbot more versatile than ever.
+**MathJax 3.2.0**
 
-## What's new in Version 2.5.0 - Released 2026-10-09
+Kognetiks Chatbot includes locally hosted MathJax components for mathematical notation rendering in chatbot conversations.
+
+- License: Apache License 2.0
+- Project: https://www.mathjax.org/
+- Source code: https://github.com/mathjax/MathJax-src
+- Runtime components: https://github.com/mathjax/MathJax
+- The distributed runtime components are included locally; the complete development source is publicly available from the MathJax project.
+
+The bundled MathJax components are configured with additional security controls appropriate for rendering chatbot content.
+
+## What's new in Version 2.6.2 - Released 2026-11-26
 
 ### Bug Fixes
-* **File upload and download handling**: Uploaded files, and files saved from an assistant reply, were kept with fewer checks than intended and could use a name supplied with the file. Uploads now require a logged-in user who is allowed to upload, and only when file uploads are turned on. Files are checked against an allowed type list, saved under a name the plugin generates, and the upload, download, audio, and transcript folders no longer run scripts.
+* **Version history**: The version history was missing the 2.6.1 release. It is now included.
+
 
 * Information about past updates can be found [here](updates/updates.md).
 
@@ -90,6 +101,7 @@ The **Kognetiks Chatbot** plugin now includes a novel feature: the Sentential Co
 ## 🧠 Assistants & Knowledge  
 *What the chatbot knows*
 
+- [Assistants Local Mode](assistants-local-mode/assistants-local-mode.md)
 - [Assistants](assistants/manage-assistants.md)
 - [Assistant/Agent Settings](assistants/assistants.md)
 - [OpenAI's Responses API](api-openai-responses-api/prompt-agent-build-and-deploy-guide.md)
@@ -118,6 +130,13 @@ The **Kognetiks Chatbot** plugin now includes a novel feature: the Sentential Co
 - [Insights](analytics-package/analytics-package.md)  
 - [Proof of Value Reports Email](analytics-package/proof-of-value-reports-email.md)  
 - [Conversation Digest Email](analytics-package/conversation-digest-email.md)  
+
+---
+
+## 🔒 Privacy  
+*Who can see a conversation, and which settings change that*
+
+- [Privacy](privacy/privacy.md)
 
 ---
 
@@ -167,6 +186,18 @@ Kognetiks Premium is designed to help you **stay aware**, **act with confidence*
 ---
 
 ## Beta Support
+
+The Transformer beta answers from your site's published content on your own server. Turn on beta features, save, then choose **Transformer** on the General tab. Try it on a staging site before a live site.
+
+**Transformer Model Choice** has three models:
+
+- `lexical-context-model` answers from individual words and how they appear together in your pages and posts.
+- `sentential-context-model-lite` matches the visitor's question against sentences in your pages and posts by shared words.
+- `sentential-context-model` compares the question with a saved map of which words appear near each other in your content, then returns the closest sentences.
+
+Window size, sentence count, and similarity for these models are on the API/Transformer tab.
+
+`markov-chain-flask` and `markov-chain-beaker` are planned for a later release. They are not in the Transformer Model Choice list yet.
 
 - [Enabling Beta Features](beta-features/beta-features.md)
 
