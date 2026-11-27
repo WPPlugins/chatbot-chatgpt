@@ -1,6 +1,6 @@
 <?php
 /**
- * Kognetiks Chatbot for WordPress - Settings - Appearance - Ver 1.8.6
+ * Kognetiks Chatbot - Settings - Appearance - Ver 1.8.6
  *
  * This file contains the code for the Chatbot settings page.
  * It handles the appearance settings and other parameters.
@@ -13,11 +13,11 @@
 
 // If this file is called directly, abort.
 if ( ! defined( 'WPINC' ) ) {
-    die;
+    die();
 }
 
 // User CSS Settings
-function chatbot_chatgpt_appearance_user_css_setting_callback(): void {
+function chatbot_chatgpt_appearance_user_css_setting_callback() {
     // Get the value of the setting we've registered with register_setting()
     $chatbot_chatgpt_appearance_user_css_setting = esc_attr(get_option('chatbot_chatgpt_appearance_user_css_setting', ''));
     ?>

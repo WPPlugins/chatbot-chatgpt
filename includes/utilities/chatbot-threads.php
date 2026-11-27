@@ -1,185 +1,122 @@
 <?php
 /**
- * Kognetiks Chatbot for WordPress - Threads
+ * Kognetiks Chatbot - Threads
  *
- * This file contains the code for managing the threads used
- * to display the Chatbot on the website.
+ * Isolated conversation ids (OpenAI cnv_ values and legacy thread ids) are stored
+ * under a verified actor, page, assistant, and the tab generation. The historical
+ * anonymous key chatbot_chatgpt_thread_id_0_{page_id} is never read. A legacy
+ * authenticated thread is not copied into a new tab.
  *
  * @package chatbot-chatgpt
  */
 
-// If this file is called directly, abort.
 if ( ! defined( 'WPINC' ) ) {
-    die;
+    die();
 }
 
-// Set the threads transient
-function set_chatbot_chatgpt_threads($thread_id, $assistant_id, $user_id, $page_id): void {
+/**
+ * Store a conversation id for one verified actor, page, assistant, and tab.
+ * Does not replace an existing different id. Callers must erase first.
+ *
+ * @param string $thread_id Conversation id.
+ * @param string $assistant_id Assistant or prompt id.
+ * @param mixed  $user_id WordPress user id, or 0 for a visitor.
+ * @param mixed  $page_id Page id.
+ * @param mixed  $session_id Verified visitor id. Required for anonymous visitors.
+ * @return bool
+ */
+function set_chatbot_chatgpt_threads( $thread_id, $assistant_id, $user_id, $page_id, $session_id = null ) {
 
-    global $session_id;
-    global $user_id;
-    global $page_id;
-    global $thread_id;
-    global $assistant_id;
-    global $script_data_array;
-    global $additional_instructions;
-    global $model;
-    global $voice;
+    if ( ! is_string( $thread_id ) || trim( $thread_id ) === '' ) {
+        return false;
+    }
+    $thread_id = trim( $thread_id );
+    if ( $session_id === null ) {
+        $session_id = '';
+    }
 
-    // DIAG - Diagnostics - Ver 1.8.6
-    // back_trace( 'NOTICE', 'set_chatbot_chatgpt_threads');
-    // back_trace( 'NOTICE', 'SET $user_id: ' . $user_id);
-    // back_trace( 'NOTICE', 'SET $page_id: ' . $page_id);
-    // back_trace( 'NOTICE', 'SET $session_id: ' . $session_id);
-    // back_trace( 'NOTICE', 'SET $thread_id: ' . $thread_id);
-    // back_trace( 'NOTICE', 'SET $assistant_id: ' . $assistant_id);
+    $key = chatbot_chatgpt_conversation_storage_key( $user_id, $session_id, $page_id, $assistant_id );
+    if ( $key === '' ) {
+        return false;
+    }
 
-    $script_data_array = array(
-        'user_id' => $user_id,
-        'page_id' => $page_id,
-        'session_id' => $session_id,
-        'thread_id' => $thread_id,
-        'assistant_id' => $assistant_id,
-        'additional_instructions' => $additional_instructions,
-        'model' => $model,
-        'voice' => $voice,
-    );
+    $existing = get_transient( $key );
+    if ( is_string( $existing ) && $existing !== '' && $existing !== $thread_id ) {
+        return false;
+    }
 
-    // Create unique keys for transients
-    $thread_id_thread_key = 'chatbot_chatgpt_thread_id_' . $user_id . '_' . $page_id;
-    $assistant_id_thread_key = 'chatbot_chatgpt_assistant_id_' . $user_id . '_' . $page_id;
+    set_transient( $key, $thread_id, chatbot_chatgpt_thread_retention_seconds() );
 
-    // Retrieve the chatbot_chatgpt_thread_retention_period option
-    $thread_retention_period = (int) get_option('chatbot_chatgpt_thread_retention_period', 36);
+    if ( chatbot_chatgpt_normalize_wp_user_id( $user_id ) <= 0 ) {
+        chatbot_chatgpt_delete_legacy_anonymous_keys_for_page( $page_id );
+    }
 
-    // Store the style and the assistant value with unique keys
-    // Store transients for 1 day 12 hours (60 seconds * 60 minutes * 36 hours)
-    set_transient($thread_id_thread_key, $thread_id, 60*60*$thread_retention_period); // Store for 36 hours
-    set_transient($assistant_id_thread_key, $assistant_id, 60*60*$thread_retention_period); // Store for 36 hours
-
+    return true;
 }
 
-// Get the threads
-function get_chatbot_chatgpt_threads($user_id, $page_id) {
+/**
+ * Read the conversation id for one verified actor, page, assistant, and tab.
+ *
+ * @param mixed $user_id WordPress user id, or 0 for a visitor.
+ * @param mixed $session_id Verified visitor id.
+ * @param mixed $page_id Page id.
+ * @param mixed $assistant_id Assistant or prompt id.
+ * @return string
+ */
+function get_chatbot_chatgpt_threads( $user_id, $session_id, $page_id, $assistant_id ) {
 
-    // Declare global variables
-    global $session_id;
-    global $user_id;
-    global $page_id;
-    global $thread_id;
-    global $assistant_id;
-    global $script_data_array;
-    global $additional_instructions;
-    global $model;
-    global $voice;
-
-    // DIAG - Diagnostics - Ver 1.8.6
-    // back_trace( 'NOTICE', 'get_chatbot_chatgpt_thread');
-    // back_trace( 'NOTICE', 'GET PART 1 $user_id: ' . $user_id);
-    // back_trace( 'NOTICE', 'GET PART 1 $page_id: ' . $page_id);
-    // back_trace( 'NOTICE', 'GET PART 1 $session_id: ' . $session_id);
-    // back_trace( 'NOTICE', 'GET PART 1 $thread_id: ' . $thread_id);
-    // back_trace( 'NOTICE', 'GET PART 1 $assistant_id: ' . $assistant_id);
-    // back_trace( 'NOTICE', 'GET PART 1 $additional_instructions: ' . $additional_instructions);
-
-    $script_data_array = array(
-        'user_id' => $user_id,
-        'page_id' => $page_id,
-        'session_id' => $session_id,
-        'thread_id' => $thread_id,
-        'assistant_id' => $assistant_id,
-        'additional_instructions' => $additional_instructions,
-        'model' => $model,
-        'voice' => $voice,
-    );
-    
-    // If $user_id is empty or zero then set it to $session_id
-    if (empty($user_id) || $user_id == 0) {
-        $user_id = $session_id;
+    $key = chatbot_chatgpt_conversation_storage_key( $user_id, $session_id, $page_id, $assistant_id );
+    if ( $key === '' ) {
+        return '';
     }
 
-    // Construct the unique keys
-    $thread_id_thread_key = 'chatbot_chatgpt_thread_id_' . $user_id . '_' . $page_id;
-    $assistant_id_thread_key = 'chatbot_chatgpt_assistant_id_' . $user_id . '_' . $page_id;
-
-    // Retrieve the stored values
-    $thread_id = get_transient($thread_id_thread_key);
-    if ($thread_id === false) {
-        $thread_id = '';
-    }
-    
-    $assistant_id = get_transient($assistant_id_thread_key);
-    if ($assistant_id === false) {
-        $assistant_id = '';
+    if ( chatbot_chatgpt_normalize_wp_user_id( $user_id ) <= 0 ) {
+        // Retire the shared anonymous row. Do not read it.
+        chatbot_chatgpt_delete_legacy_anonymous_keys_for_page( $page_id );
     }
 
-    // Return the values, also handle the case where the transient might have expired
-    return array(
-        'thread_id' => $thread_id,
-        'assistant_id' => $assistant_id
-    );
+    $thread_id = get_transient( $key );
+    if ( is_string( $thread_id ) && $thread_id !== '' ) {
+        return $thread_id;
+    }
 
+    $uid = chatbot_chatgpt_normalize_wp_user_id( $user_id );
+    if ( $uid > 0 ) {
+        // Leave the old user-and-page thread unread so a new tab starts clean.
+        chatbot_chatgpt_delete_matching_legacy_authenticated_thread( $uid, $page_id, $assistant_id );
+    }
+
+    return '';
 }
 
-// Delete the threads
-function delete_chatbot_chatgpt_threads($user_id, $page_id) {
+/**
+ * Remove one actor's conversation association for one page and assistant.
+ *
+ * @param mixed $user_id WordPress user id, or 0 for a visitor.
+ * @param mixed $page_id Page id.
+ * @param mixed $session_id Verified visitor id.
+ * @param mixed $assistant_id Assistant or prompt id.
+ * @return bool
+ */
+function delete_chatbot_chatgpt_threads( $user_id, $page_id, $session_id = null, $assistant_id = null ) {
 
-    // Declare global variables
-    global $session_id;
-    global $user_id;
-    global $page_id;
-    global $thread_id;
-    global $assistant_id;
-    global $script_data_array;
-    global $additional_instructions;
-    global $model;
-    global $voice;
+    if ( $session_id === null ) {
+        $session_id = '';
+    }
 
-    // DIAG - Diagnostics - Ver 1.8.6
-    // back_trace( 'NOTICE', 'delete_chatbot_chatgpt_threads');
-    // back_trace( 'NOTICE', 'DEL $user_id: ' . $user_id);
-    // back_trace( 'NOTICE', 'DEL $page_id: ' . $page_id);
-    // back_trace( 'NOTICE', 'DEL $session_id: ' . $session_id);
-    // back_trace( 'NOTICE', 'DEL $thread_id: ' . $thread_id);
-    // back_trace( 'NOTICE', 'DEL $assistant_id: ' . $assistant_id);
-    // back_trace( 'NOTICE', 'DEL $additional_instructions: ' . $additional_instructions);
+    $key = chatbot_chatgpt_conversation_storage_key( $user_id, $session_id, $page_id, $assistant_id );
+    if ( $key === '' ) {
+        return false;
+    }
 
-    $script_data_array = array(
-        'user_id' => $user_id,
-        'page_id' => $page_id,
-        'session_id' => $session_id,
-        'thread_id' => $thread_id,
-        'assistant_id' => $assistant_id,
-        'additional_instructions' => $additional_instructions,
-        'model' => $model,
-        'voice' => $voice,
-    );
+    delete_transient( $key );
 
-    // Construct the unique keys
-    $thread_id_thread_key = 'chatbot_chatgpt_thread_id_' . $user_id . '_' . $page_id;
-    $assistant_id_thread_key = 'chatbot_chatgpt_assistant_id_' . $user_id . '_' . $page_id;
+    $uid = chatbot_chatgpt_normalize_wp_user_id( $user_id );
+    if ( $uid > 0 ) {
+        chatbot_chatgpt_delete_matching_legacy_authenticated_thread( $uid, $page_id, $assistant_id );
+    } else {
+        chatbot_chatgpt_delete_legacy_anonymous_keys_for_page( $page_id );
+    }
 
-    // Delete the stored values
-    delete_transient($thread_id_thread_key);
-    delete_transient($assistant_id_thread_key);
-
-    // DIAG - Diagnostics - Ver 1.8.6
-    // back_trace( 'NOTICE', 'delete_chatbot_chatgpt_threads');
-    // back_trace( 'NOTICE', '$user_id: ' . $user_id);
-    // back_trace( 'NOTICE', '$page_id: ' . $page_id);
-    // back_trace( 'NOTICE', '$session_id: ' . $session_id);
-    // back_trace( 'NOTICE', '$thread_id: ' . $thread_id);
-    // back_trace( 'NOTICE', '$assistant_id: ' . $assistant_id);
-
-    $script_data_array = array(
-        'user_id' => $user_id,
-        'page_id' => $page_id,
-        'session_id' => $session_id,
-        'thread_id' => $thread_id,
-        'assistant_id' => $assistant_id,
-        'additional_instructions' => $additional_instructions,
-        'model' => $model,
-        'voice' => $voice,
-    );
-    
+    return true;
 }

@@ -1,6 +1,6 @@
 <?php
 /**
- * Kognetiks Chatbot for WordPress - Settings - Appearance - Ver 1.8.1
+ * Kognetiks Chatbot - Settings - Appearance - Ver 1.8.1
  *
  * This file contains the code for the Chatbot settings page.
  * It handles the appearance settings and other parameters.
@@ -13,11 +13,11 @@
 
 // If this file is called directly, abort.
 if ( ! defined( 'WPINC' ) ) {
-    die;
+    die();
 }
 
 // Set the chatbot width
-function chatbot_chatgpt_appearance_width_wide_callback(): void {
+function chatbot_chatgpt_appearance_width_wide_callback() {
     // Get the value of the setting we've registered with register_setting()
     $chatbot_chatgpt_appearance_width_wide = esc_attr(get_option('chatbot_chatgpt_appearance_width_wide', '500px'));
     ?>
@@ -41,7 +41,7 @@ function chatbot_chatgpt_appearance_width_wide_callback(): void {
 }
 
 // Now override the css with the width chosen by the user
-function chatbot_chatgpt_appearance_width_wide_custom_css_settings(): void {
+function chatbot_chatgpt_appearance_width_wide_custom_css_settings() {
     $chatbot_chatgpt_appearance_width_wide = esc_attr(get_option('chatbot_chatgpt_appearance_width_wide', '500px'));
 
     // Define CSS styles as global variables
@@ -51,7 +51,7 @@ function chatbot_chatgpt_appearance_width_wide_custom_css_settings(): void {
 }
 
 // Set the chatbot user text background color
-function chatbot_chatgpt_appearance_width_narrow_callback(): void {
+function chatbot_chatgpt_appearance_width_narrow_callback() {
     // Get the value of the setting we've registered with register_setting()
     $chatbot_chatgpt_appearance_width_narrow = esc_attr(get_option('chatbot_chatgpt_appearance_width_narrow', '300px'));
     ?>
@@ -74,12 +74,45 @@ function chatbot_chatgpt_appearance_width_narrow_callback(): void {
     }
 }
 
-// Now override the css with the color chosen by the user
-function chatbot_chatgpt_appearance_width_narrow_custom_css_settings(): void {
+// Now override the css with the custom settings chosen by the user
+function chatbot_chatgpt_appearance_width_narrow_custom_css_settings() {
     $chatbot_chatgpt_appearance_width_narrow = esc_attr(get_option('chatbot_chatgpt_appearance_width_narrow', '300px'));
 
     // Define CSS styles as global variables
     $GLOBALS['chatbotChatGPTAppearanceCSS']['chatbot-narrow'] = ".chatbot-narrow { width: {$chatbot_chatgpt_appearance_width_narrow} !important; }";
     $GLOBALS['chatbotChatGPTAppearanceCSS']['chatbot-chatgpt-narrow'] = "#chatbot-chatgpt.narrow { width: {$chatbot_chatgpt_appearance_width_narrow} !important; }";
+
+}
+
+// Custom image size settings - Ver 2.0.3
+function chatbot_chatgpt_image_width_setting_callback() {
+    // Get the value of the setting we've registered with register_setting()
+    $chatbot_chatgpt_image_width_setting = esc_attr(get_option('chatbot_chatgpt_image_width_setting', '80%'));
+    ?>
+    <input type="text" id="chatbot_chatgpt_image_width_setting"
+        name="chatbot_chatgpt_image_width_setting"
+        value="<?php echo esc_attr( $chatbot_chatgpt_image_width_setting ); ?>">
+    <?php
+    // check to make sure that the value ends with either 'px' or '%'
+    if (!str_ends_with($chatbot_chatgpt_image_width_setting, 'px') && !str_ends_with($chatbot_chatgpt_image_width_setting, '%')) {
+        chatbot_chatgpt_general_admin_notice( 'Image width must end with either "px" or "%".');
+        update_option('chatbot_chatgpt_image_width_setting', '100%');
+    } elseif(empty($chatbot_chatgpt_image_width_setting)) {
+        // Show an error message or handle the error
+        chatbot_chatgpt_general_admin_notice( 'Image width cannot be blank.');
+        update_option('chatbot_chatgpt_image_width_setting', '100%');
+    } else {
+        // Save the value
+        update_option('chatbot_chatgpt_image_width_setting', $chatbot_chatgpt_image_width_setting);
+    }
+}
+
+// Now override the css with the custom settings chosen by the user
+function chatbot_chatgpt_appearance_image_width_custom_css_settings() {
+    $chatbot_chatgpt_image_width_setting = esc_attr(get_option('chatbot_chatgpt_image_width_setting', '300px'));
+
+    // Define CSS styles as global variables
+    $GLOBALS['chatbotChatGPTAppearanceCSS']['chatbot-image-width'] = ".chatbot-image-width { width: {$chatbot_chatgpt_image_width_setting} !important; }";
+    $GLOBALS['chatbotChatGPTAppearanceCSS']['chatbot-chatgpt-image-width'] = "#chatbot-chatgpt.image-width { width: {$chatbot_chatgpt_image_width_setting} !important; }";
 
 }

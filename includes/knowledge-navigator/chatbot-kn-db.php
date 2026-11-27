@@ -1,6 +1,6 @@
 <?php
 /**
- * Kognetiks Chatbot for WordPress - Knowledge Navigator - Database and File Management - Ver 1.6.3
+ * Kognetiks Chatbot - Knowledge Navigator - Database and File Management - Ver 1.6.3
  *
  * This file contains the code for table actions for database and file management.
  * 
@@ -10,16 +10,28 @@
 
 // If this file is called directly, abort.
 if ( ! defined( 'WPINC' ) ) {
-    die;
+    die();
 }
 
 // Database Management - drop the table if it exists, then add it if it doesn't exist - Ver 1.6.3
-function dbKNStore(): bool {
+function dbKNStore() {
+
 
     global $wpdb;
 
     $charset_collate = $wpdb->get_charset_collate();
     $table_name = $wpdb->prefix . 'chatbot_chatgpt_knowledge_base';
+
+    // // Fallback cascade for invalid or unsupported character sets
+    // if (empty($charset_collate) || strpos($charset_collate, 'utf8mb4') === false) {
+    //     if (strpos($charset_collate, 'utf8') === false) {
+    //         // Fallback to utf8 if utf8mb4 is not supported
+    //         $charset_collate = "CHARACTER SET utf8 COLLATE utf8_general_ci";
+    //     }
+    // }
+
+    // FIXME - IRISH TEXT ENCODING - REMOVED IN VER 2.2.1 - 2024-12-24
+    // $charset_collate = "CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci";
 
     // Drop table if it exists
     $wpdb->query("DROP TABLE IF EXISTS $table_name");
@@ -40,18 +52,36 @@ function dbKNStore(): bool {
     if(dbDelta($sql)) {
         return true;  // Table created successfully
     } else {
+        // Log the error
+        prod_trace( 'ERROR', 'Failed to create table: ' . $table_name);
+        prod_trace( 'ERROR', 'SQL: ' . $sql);
+        // Log the specific reason for the failure
+        if($wpdb->last_error !== '') {
+            prod_trace( 'ERROR', 'Details: ' . $wpdb->last_error);
+        }
         return false;  // Table creation failed
     }
 
 }
 
 // Database Management - drop a table if it exists, then add it if it doesn't exist to store the TF-IDF words and score - Ver 1.6.3
-function dbKNStoreTFIDF(): bool {
+function dbKNStoreTFIDF() {
 
     global $wpdb;
 
     $charset_collate = $wpdb->get_charset_collate();
     $table_name = $wpdb->prefix . 'chatbot_chatgpt_knowledge_base_tfidf';
+
+    // Fallback cascade for invalid or unsupported character sets
+    // if (empty($charset_collate) || strpos($charset_collate, 'utf8mb4') === false) {
+    //     if (strpos($charset_collate, 'utf8') === false) {
+    //         // Fallback to utf8 if utf8mb4 is not supported
+    //         $charset_collate = "CHARACTER SET utf8 COLLATE utf8_general_ci";
+    //     }
+    // }
+
+    // FIXME - IRISH TEXT ENCODING - REMOVED IN VER 2.2.1 - 2024-12-24
+    // $charset_collate = "CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci";
 
     // Drop table if it exists
     $wpdb->query("DROP TABLE IF EXISTS $table_name");
@@ -69,43 +99,69 @@ function dbKNStoreTFIDF(): bool {
     if(dbDelta($sql)) {
         return true;  // Table created successfully
     } else {
+        // Log the error
+        prod_trace( 'ERROR', 'Failed to create table: ' . $table_name);
+        prod_trace( 'ERROR', 'SQL: ' . $sql);
+        // Log the specific reason for the failure
+        if($wpdb->last_error !== '') {
+            prod_trace( 'ERROR', 'Details: ' . $wpdb->last_error);
+        }
         return false;  // Table creation failed
     }
 
 }
 
 // Database Management - drop a table if it exists, then add it if it doesn't exist to store the words and score - Ver 1.9.6
-function dbKNStoreWordCount(): bool {
+function dbKNStoreWordCount() {
+
+    global $wpdb;
     
-        global $wpdb;
+    $table_name = $wpdb->prefix . 'chatbot_chatgpt_knowledge_base_word_count';
+
+    $charset_collate = $wpdb->get_charset_collate();
+    // Fallback cascade for invalid or unsupported character sets
+    // if (empty($charset_collate) || strpos($charset_collate, 'utf8mb4') === false) {
+    //     if (strpos($charset_collate, 'utf8') === false) {
+    //         // Fallback to utf8 if utf8mb4 is not supported
+    //         $charset_collate = "CHARACTER SET utf8 COLLATE utf8_general_ci";
+    //     }
+    // }
+
+    // FIXME - IRISH TEXT ENCODING - REMOVED IN VER 2.2.1 - 2024-12-24
+    // $charset_collate = "CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci";
+
+    // Drop table if it exists
+    $wpdb->query("DROP TABLE IF EXISTS $table_name");
+
+    // SQL to create a new table
+    $sql = "CREATE TABLE $table_name (
+        id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+        word VARCHAR(191) NOT NULL UNIQUE,
+        word_count INT NOT NULL,
+        document_count INT NOT NULL
+    ) $charset_collate;";
+
+    require_once(ABSPATH . 'wp-admin/includes/upgrade.php');
     
-        $charset_collate = $wpdb->get_charset_collate();
-        $table_name = $wpdb->prefix . 'chatbot_chatgpt_knowledge_base_word_count';
-    
-        // Drop table if it exists
-        $wpdb->query("DROP TABLE IF EXISTS $table_name");
-    
-        // SQL to create a new table
-        $sql = "CREATE TABLE $table_name (
-            id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-            word VARCHAR(255) NOT NULL UNIQUE,
-            word_count INT NOT NULL,
-            document_count INT NOT NULL
-        ) $charset_collate;";
-    
-        require_once(ABSPATH . 'wp-admin/includes/upgrade.php');
-    
-        // Execute SQL query and create the table
-        if(dbDelta($sql)) {
-            return true;  // Table created successfully
-        } else {
-            return false;  // Table creation failed
+    // Execute SQL query and create the table
+    if(dbDelta($sql)) {
+        return true;  // Table created successfully
+    } else {
+        // Log the error
+        prod_trace( 'ERROR', 'Failed to create table: ' . $table_name);
+        prod_trace( 'ERROR', 'SQL: ' . $sql);
+        // Log the specific reason for the failure
+        if($wpdb->last_error !== '') {
+            prod_trace( 'ERROR', 'Details: ' . $wpdb->last_error);
         }
+        return false;  // Table creation failed
+        
+    }
     
 }
 
 // Database Management - drop a table if it exists to clean up the database - Ver 1.9.6
-function dbKNClean(): bool {
+function dbKNClean() {
 
     global $wpdb;
 
@@ -117,9 +173,10 @@ function dbKNClean(): bool {
 }
 
 // Store the top words for context
-function store_top_words(): void {
+function store_top_words() {
 
     global $wpdb;
+
     global $topWords;
 
     // Call the dbKNStoreTFIDF function - Ver 1.6.3
@@ -151,47 +208,12 @@ function store_top_words(): void {
 
 }
 
-// Save the results to a file
+// Save the results to private plugin options. Public results files are removed.
 function output_results() {
-    
+
     global $topWords;
 
-    // DIAG - Diagnostic - Ver 1.6.3
-    // back_trace( 'NOTICE', 'ENTER: output_results()');
-
-    // Generate the directory path
-    $results_dir_path = CHATBOT_CHATGPT_PLUGIN_DIR_PATH . 'results/';
-
-    // Ensure the directory exists or attempt to create it
-    if (!create_directory_and_file($results_dir_path)) {
-        // Error handling, e.g., log the error or handle the failure appropriately
-        // back_trace ( 'ERROR', 'Failed to create directory.')
-        return;
-    }
-
-    // Define output files' paths
-    $results_csv_file = $results_dir_path . 'results.csv';
-    $results_json_file = $results_dir_path . 'results.json';
-
-    // Write CSV
-    try {
-        $f = new SplFileObject($results_csv_file, 'w');
-        $f->fputcsv(['Word', 'TF-IDF']);
-        foreach ($topWords as $word => $tfidf) {
-            $f->fputcsv([$word, $tfidf]);
-        }
-    } catch (RuntimeException $e) {
-        // back_trace( 'ERROR', 'Failed to open CSV file for writing: ' . $e->getMessage());
-    }
-
-    // Write JSON
-    try {
-        if (file_put_contents($results_json_file, json_encode($topWords)) === false) {
-            throw new Exception("Failed to write to JSON file.");
-        }
-    } catch (Exception $e) {
-        // back_trace( 'ERROR', $e->getMessage());
-    }
+    chatbot_chatgpt_kn_store_analysis_rows( $topWords );
 
     return;
 }

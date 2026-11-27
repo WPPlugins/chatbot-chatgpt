@@ -1,6 +1,6 @@
 <?php
 /**
- * Kognetiks Chatbot for WordPress - Settings - Appearance - Ver 1.8.1
+ * Kognetiks Chatbot - Settings - Appearance - Ver 1.8.1
  *
  * This file contains the code for the Chatbot settings page.
  * It handles the appearance settings and other parameters.
@@ -13,11 +13,11 @@
 
 // If this file is called directly, abort.
 if ( ! defined( 'WPINC' ) ) {
-    die;
+    die();
 }
 
 // Set the chatbot text color
-function chatbot_chatgpt_appearance_text_color_callback(): void {
+function chatbot_chatgpt_appearance_text_color_callback() {
     // Get the value of the setting we've registered with register_setting()
     $chatbot_chatgpt_appearance_text_color = esc_attr(get_option('chatbot_chatgpt_appearance_text_color', '#ffffff'));
     ?>
@@ -38,25 +38,25 @@ function chatbot_chatgpt_appearance_text_color_callback(): void {
 }
 
 // Now override the css with the color chosen by the user
-function chatbot_chatgpt_appearance_text_color_custom_css_settings(): void {
+function chatbot_chatgpt_appearance_text_color_custom_css_settings() {
     $chatbot_chatgpt_appearance_text_color = esc_attr(get_option('chatbot_chatgpt_appearance_text_color', '#ffffff'));
     $chatbot_chatgpt_appearance_background_greeting_text_color = esc_attr(get_option('chatbot_chatgpt_appearance_greeting_text_color', '#000000'));
 
     // Define CSS styles as global variables
     $GLOBALS['chatbotChatGPTAppearanceCSS']['chatbot-bubble'] = ".chatbot-bubble { color: {$chatbot_chatgpt_appearance_text_color} !important; background-color: {$chatbot_chatgpt_appearance_background_greeting_text_color} !important; }";
-    $GLOBALS['chatbotChatGPTAppearanceCSS']['floating-style'] = ".floating-style { color: {$chatbot_chatgpt_appearance_text_color} !important; }";
-    $GLOBALS['chatbotChatGPTAppearanceCSS']['embedded-style'] = ".embedded-style { color: {$chatbot_chatgpt_appearance_text_color} !important; }";
+    $GLOBALS['chatbotChatGPTAppearanceCSS']['chatbot-floating-style'] = ".chatbot-floating-style { color: {$chatbot_chatgpt_appearance_text_color} !important; }";
+    $GLOBALS['chatbotChatGPTAppearanceCSS']['chatbot-embedded-style'] = ".chatbot-embedded-style { color: {$chatbot_chatgpt_appearance_text_color} !important; }";
     $user_text_background_color = esc_attr(get_option('chatbot_chatgpt_appearance_bot_text_background_color', '#007bff'));
-    $GLOBALS['chatbotChatGPTAppearanceCSS']['user-text'] = ".user-text { color: {$chatbot_chatgpt_appearance_text_color} !important; background-color: {$user_text_background_color} !important; }";
+    $GLOBALS['chatbotChatGPTAppearanceCSS']['chatbot-user-text'] = ".chatbot-user-text { color: {$chatbot_chatgpt_appearance_text_color} !important; background-color: {$user_text_background_color} !important; }";
     $bot_text_background_color = esc_attr(get_option('chatbot_chatgpt_appearance_bot_text_background_color', '#5BC236'));
-    $GLOBALS['chatbotChatGPTAppearanceCSS']['bot-text'] = ".bot-text { color: {$chatbot_chatgpt_appearance_text_color} !important; background-color: {$bot_text_background_color} !important; }";
-    $GLOBALS['chatbotChatGPTAppearanceCSS']['typing-dot'] = ".typing-dot { color: {$chatbot_chatgpt_appearance_text_color} !important; }";
+    $GLOBALS['chatbotChatGPTAppearanceCSS']['chatbot-bot-text'] = ".chatbot-bot-text { color: {$chatbot_chatgpt_appearance_text_color} !important; background-color: {$bot_text_background_color} !important; }";
+    $GLOBALS['chatbotChatGPTAppearanceCSS']['chatbot-typing-dot'] = ".chatbot-typing-dot { color: {$chatbot_chatgpt_appearance_text_color} !important; }";
     $GLOBALS['chatbotChatGPTAppearanceCSS']['chatbot-chatgpt-custom-button-class'] = ".chatbot-chatgpt-custom-button-class { color: {$chatbot_chatgpt_appearance_text_color} !important; }";
 
 }
 
 // Set the chatbot user text background color
-function chatbot_chatgpt_appearance_user_text_background_color_callback(): void {
+function chatbot_chatgpt_appearance_user_text_background_color_callback() {
     // Get the value of the setting we've registered with register_setting()
     $chatbot_chatgpt_appearance_user_text_background_color = esc_attr(get_option('chatbot_chatgpt_appearance_user_text_background_color', '#007bff'));
     ?>
@@ -78,18 +78,18 @@ function chatbot_chatgpt_appearance_user_text_background_color_callback(): void 
 }
 
 // Now override the css with the color chosen by the user
-function chatbot_chatgpt_appearance_user_text_background_custom_css_settings(): void {
+function chatbot_chatgpt_appearance_user_text_background_custom_css_settings() {
     $chatbot_chatgpt_appearance_user_text_background_color = esc_attr(get_option('chatbot_chatgpt_appearance_user_text_background_color', '#007bff'));
 
     // Check for text color
     $text_color = esc_attr(get_option('chatbot_chatgpt_appearance_text_color', '#ffffff'));
     // Define CSS styles as global variables
-    $GLOBALS['chatbotChatGPTAppearanceCSS']['user-text'] = ".user-text { background-color: {$chatbot_chatgpt_appearance_user_text_background_color} !important; color: {$text_color} !important; }";
+    $GLOBALS['chatbotChatGPTAppearanceCSS']['chatbot-user-text'] = ".chatbot-user-text { background-color: {$chatbot_chatgpt_appearance_user_text_background_color} !important; color: {$text_color} !important; }";
 
 }
 
 // Set the chatbot greeting text color
-function chatbot_chatgpt_appearance_greeting_text_color_callback(): void {
+function chatbot_chatgpt_appearance_greeting_text_color_callback() {
     // Get the value of the setting we've registered with register_setting()
     $chatbot_chatgpt_appearance_greeting_text_color = esc_attr(get_option('chatbot_chatgpt_appearance_greeting_text_color', '#000000'));
     ?>
@@ -110,7 +110,7 @@ function chatbot_chatgpt_appearance_greeting_text_color_callback(): void {
 }
 
 // Now override the css with the color chosen by the user
-function chatbot_chatgpt_appearance_greeting_text_color_custom_css_settings(): void {
+function chatbot_chatgpt_appearance_greeting_text_color_custom_css_settings() {
     $chatbot_chatgpt_appearance_greeting_text_color = esc_attr(get_option('chatbot_chatgpt_appearance_text_color', '#ffffff'));
 
     // Define CSS styles as global variables
@@ -119,7 +119,7 @@ function chatbot_chatgpt_appearance_greeting_text_color_custom_css_settings(): v
 }
 
 // Set the chatbot greeting text color
-function chatbot_chatgpt_appearance_header_text_color_callback(): void {
+function chatbot_chatgpt_appearance_header_text_color_callback() {
     // Get the value of the setting we've registered with register_setting()
     $chatbot_chatgpt_appearance_header_text_color = esc_attr(get_option('chatbot_chatgpt_appearance_header_text_color', '#ffffff'));
     ?>
@@ -140,16 +140,16 @@ function chatbot_chatgpt_appearance_header_text_color_callback(): void {
 }
 
 // Now override the css with the color chosen by the user
-function chatbot_chatgpt_appearance_header_text_color_custom_css_settings(): void {
+function chatbot_chatgpt_appearance_header_text_color_custom_css_settings() {
     $chatbot_chatgpt_appearance_header_text_color = esc_attr(get_option('chatbot_chatgpt_appearance_header_text_color', '#ffffff'));
 
     // Define CSS styles as global variables
-    $GLOBALS['chatbotChatGPTAppearanceCSS']['chatgptTitle.title'] = "#chatgptTitle.title { color: {$chatbot_chatgpt_appearance_header_text_color} !important; }";
+    $GLOBALS['chatbotChatGPTAppearanceCSS']['chatbot-chatgpt-title.title'] = "#chatbot-chatgpt-title.title { color: {$chatbot_chatgpt_appearance_header_text_color} !important; }";
 
 }
 
 // Set the chatbot bot text background color
-function chatbot_chatgpt_appearance_bot_text_background_color_callback(): void {
+function chatbot_chatgpt_appearance_bot_text_background_color_callback() {
     // Get the value of the setting we've registered with register_setting()
     $chatbot_chatgpt_appearance_bot_text_background_color = esc_attr(get_option('chatbot_chatgpt_appearance_bot_text_background_color', '#5BC236'));
     ?>
@@ -170,14 +170,14 @@ function chatbot_chatgpt_appearance_bot_text_background_color_callback(): void {
 }
 
 // Now override the css with the color chosen by the user
-function chatbot_chatgpt_appearance_bot_text_background_custom_css_settings(): void {
+function chatbot_chatgpt_appearance_bot_text_background_custom_css_settings() {
     $chatbot_chatgpt_appearance_bot_text_background_color = esc_attr(get_option('chatbot_chatgpt_appearance_bot_text_background_color', '#5BC236'));
 
     // Check for text color
     $text_color = esc_attr(get_option('chatbot_chatgpt_appearance_text_color', '#ffffff'));
 
     // Define CSS styles as global variables
-    $GLOBALS['chatbotChatGPTAppearanceCSS']['bot-text'] = ".bot-text { background-color: {$chatbot_chatgpt_appearance_bot_text_background_color} !important; color: {$text_color} !important; }";
-    $GLOBALS['chatbotChatGPTAppearanceCSS']['typing-indicator'] = ".typing-indicator { background-color: {$chatbot_chatgpt_appearance_bot_text_background_color} !important; color: {$text_color} !important; }";
+    $GLOBALS['chatbotChatGPTAppearanceCSS']['chatbot-bot-text'] = ".chatbot-bot-text { background-color: {$chatbot_chatgpt_appearance_bot_text_background_color} !important; color: {$text_color} !important; }";
+    $GLOBALS['chatbotChatGPTAppearanceCSS']['chatbot-typing-indicator'] = ".chatbot-typing-indicator { background-color: {$chatbot_chatgpt_appearance_bot_text_background_color} !important; color: {$text_color} !important; }";
 
 }
