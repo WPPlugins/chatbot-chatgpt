@@ -1,297 +1,642 @@
-=== Chatbot ChatGPT for WordPress ===
-Contributors: Kognetiks
-Tags: chatbot, chatgpt, openai, ai, customer-support, conversational chat, assistants, custom GPTs
+=== Kognetiks Chatbot ===
+Contributors: kognetiks
+Tags: chat, chatgpt, ai, reporting, insights
 Donate link: https://kognetiks.com/wordpress-plugins/donate/
-Requires at least: 5.5
-Tested up to: 6.4.2
-Stable tag: 1.7.5
-Requires PHP: 7.0
-License: GPLv2 or later
-License URI: http://www.gnu.org/licenses/gpl-2.0.html
+Requires at least: 6.0
+Tested up to: 7.1.5
+Requires PHP: 8.0
+Stable tag: 2.6.1
+License: GPLv3 or later
+License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
-== Introducing Chatbot ChatGPT for WordPress: Revolutionizing Digital Interactions ==
+Quiet proof that your website is working. Turn real visitor conversations into clear insight, automatically. No dashboards. No guesswork.
 
-Welcome to the future of website interaction with **Chatbot ChatGPT for WordPress**, your gateway to unparalleled visitor engagement powered by OpenAI's ChatGPT Large Language Models (LLMs) and Custom GPT Assistants.
+== Description ==
 
-**🌐 Harnessing OpenAI's Large Language Models for Enhanced Engagement**
-Dive into the world of advanced AI with OpenAI's Large Language Models at the core of our Chatbot ChatGPT. These models are trained to understand and respond to user queries in a natural, conversational manner. They're not just chatbots; they're intelligent conversational partners that can engage, inform, and assist your visitors in real time. Whether it's providing detailed answers to complex queries or engaging in casual conversation, these models are equipped to elevate the user experience on your website.
+**Quiet Proof for Your Website**
 
-**🌟 Custom GPT Assistants: Tailored Conversational Experiences**
-Unlock the potential of personalized digital interaction. Use the Custom GPT Assistants you develop, trained with your specific knowledge and skills, are here to revolutionize your website. From handling FAQs to managing bookings and offering customized suggestions, these Assistants are seamlessly integrated into your WordPress site, promising a dynamic and engaging user experience.
+Most websites are having conversations you never see.
 
-**🔀 Multiple Assistants, Multiple Roles**
-Why settle for one when you can have more? With our plugin, deploy multiple Custom GPT Assistants for varied roles. Imagine an Assistant dedicated to your blog and another for your e-commerce platform, each delivering a tailored experience to your visitors.
+Visitors ask questions, express confusion, or look for answers without ever filling out a form or opening a ticket. Traditional analytics don’t show this. Chat logs are too noisy to monitor at scale.
 
-**Version 1.7.3 Update** Allows for virturally unlimited Custom GPT Assistants, allow you to deploy a unique assistant whereever you placed the short code.  Simply pass the "asst_" ID to the short code as one of the parameters.
+**Kognetiks Chatbot turns those invisible interactions into quiet proof of value.**
 
-Discover more about these innovative features at [Kognetiks.com](https://kognetiks.com/wordpress-plugins/chatbot-chatgpt/chatbot-chatgpt-for-wordpress-assistants-and-custom-gpts/) and [OpenAI's Playground](https://platform.openai.com/assistants).
+Instead of guessing whether your chatbot is helping, you receive clear, human-readable summaries that show what visitors asked, where AI helped, and where attention may be needed.
 
-**🔄 Choose Your Style: Embedded or Floating Chatbots**
-Flexibility is key. Display your Chatbot ChatGPT as an embedded feature on pages or let it float across your site. With simple shortcodes, adapt the chatbot's presence to match your website's design and user needs.
+No dashboards to babysit.
+No transcripts to dig through.
+Just insight, delivered.
 
-**🔍 Knowledge Navigator: Unearthing Your Content's Essence**
-At the heart of our plugin lies the Knowledge Navigator. This powerful tool delves deep into your website, mapping its architecture and content, enabling the chatbot to deliver precise and contextually relevant responses. Enhanced by TF-IDF analysis, our Navigator ensures your content's unique keywords shine through, making interactions more meaningful.
+== What Makes This Different ==
 
-**🎭 Personalize with Custom Avatars**
-Add a creative touch with customizable avatars. Reflect your site's personality through these visual companions, enhancing user engagement and adding a unique flair to your digital space.
+Kognetiks is not a novelty chatbot.  It is built for understanding, oversight, and long-term value.
 
-**📊 Direct Traffic with Customizable Buttons**
-Guide your visitors where you want them. Our customizable buttons can link directly to specific pages, forms, or contact information, facilitating smoother navigation and enhanced user engagement.
+It is designed for **visibility, oversight, and measurable outcomes**, so you can understand how AI is actually being used on your site.
 
-**🤖 Why Chatbot ChatGPT?**
-▪ **Natural Conversations:** Experience human-like interactions, thanks to OpenAI's Large Language Model API.
-▪ **Always Available:** Provide round-the-clock assistance in various domains, from healthcare to education.
-▪ **Seamless Integration:** Effortlessly bring your WordPress site to life with our easy-to-use plugin.
+AI assists.
+Humans decide.
 
-**✨ Supported OpenAI Models**
-▪ GPT-3.5 (gpt-3.5-turbo)
-▪ GPT-4 (gpt-4 models)
-▪ GPT-4 Turbo ('gpt-4-1106-preview')
+== Who This Is For ==
 
-**🚀 Elevate Your Website Experience**
-Chatbot ChatGPT is more than just a plugin – it's a transformational tool for your website. With advanced AI technology at its core, it promises a unique and interactive experience for your visitors.
+This plugin is a strong fit if you:
 
-Get Chatbot ChatGPT today and redefine your WordPress site with intelligence and a personal touch.
+* Want to know what visitors are really asking
+* Care about intent, not just answers
+* Need proof that AI is providing value
+* Prefer insight delivered automatically
+* Value transparency over black-box automation
 
-**Note:** This plugin requires an API key from OpenAI. Obtain yours at [OpenAI API Keys](https://platform.openai.com/account/api-keys).
+Common users include:
 
-Visit us at [Kognetiks.com](https://kognetiks.com/wordpress-plugins/chatbot-chatgpt/) for more information.
+* Agencies managing client websites
+* Consultants and site owners
+* Product and content teams
+* Founders who want clarity, not noise
 
-**🌐 Features at a Glance**
-▪ **Quick Setup:** Integrate easily with OpenAI's ChatGPT API.
-▪ **Advanced AI Models:** Includes support for the latest GPT-4 Turbo.
-▪ **Customizable Interfaces:** Choose between floating and embedded chatbot styles.
-▪ **User-Friendly Settings:** Easily manage your API key and other settings.
-▪ **Intelligent Design:** Smart collapsible chatbot for a cleaner website interface.
-▪ **Engaging User Interaction:** Customize greetings and messages for a unique visitor experience.
-▪ **Persistent Memory:** The chatbot remembers interactions, offering continuity across pages.
-▪ **In-depth Content Analysis:** Knowledge Navigator ensures contextually relevant interactions.
+== Who This Is Not For ==
 
-== Experience the Evolution of Website Interaction with Chatbot ChatGPT for WordPress! ==
+This plugin may not be a fit if you:
 
-== Getting Started ==
+* Only want a novelty chatbot
+* Expect AI to operate without human oversight
+* Prefer opaque or fully autonomous systems
+* Don’t want visibility into AI behavior
 
-1. Obtain your API key by signing up at [https://platform.openai.com/account/api-keys](https://platform.openai.com/account/api-keys).
-2. Install and activate the Chatbot ChatGPT plugin.
-3. Navigate to the settings page (Settings > API/Model) and enter your API key.
-4. Customize the chatbot appearance and other parameters as needed.
-5. For a floating chatbot add the shortcode to your theme's footer: [chatbot_chatgpt] or [chatbot_chatgpt style=floating]
-6. For an embedded chatbot on any page add the shortcode: [chatbot_chatgpt style=embedded]
-7. Use [chatbot_chatgpt style=floating|embedded assistant=primary|alternate] to display the chatbot as a floating chatbot or embedded chatbot with a primary or alternate assistant.
+== Key Outcomes ==
 
-Now your website visitors can enjoy a seamless and personalized chat experience powered by OpenAI's ChatGPT API.
+With Kognetiks, you can:
 
-== Plugin Support and FAQs ==
+* See what visitors asked without reading every transcript
+* Understand engagement and intent patterns over time
+* Identify unanswered questions and content gaps
+* Demonstrate real, ongoing value from conversational AI
 
-💬 Looking for **plugin support**, please visit [https://kognetiks.com/wordpress-plugins/plugin-support/](https://kognetiks.com/wordpress-plugins/plugin-support/).
+== Conversation Digest ==
 
-📜 For **frequently asked questions**, please visit [https://kognetiks.com/wordpress-plugins/frequently-asked-questions/](https://kognetiks.com/wordpress-plugins/frequently-asked-questions/).
+Automatically summarizes real chatbot interactions, including:
 
-== API Key Safety and Security ==
+* Common questions and themes
+* Signals of confusion, friction, or opportunity
+* High-level engagement and sentiment indicators
 
-Your API key serves as the confidential password providing access to your OpenAI account and the resources associated with it. If this key falls into the wrong hands, it can be misused in a variety of detrimental ways, including unauthorized usage, potential data leaks, and the improper application of AI models. It's crucial, therefore, to implement the following protective measures:
+Reports are delivered automatically to your inbox.
 
-1. Secure key storage: Ensure your API keys are stored in a safe and secure manner.
-2. Monitor and review usage: Frequently scrutinize and evaluate the usage of your API key. OpenAI provides handy usage data and records that can assist in detecting unusual activity. For insightful usage statistics, visit [https://platform.openai.com/account/usage](https://platform.openai.com/account/usage).
-3. Establish usage limits: Initially, implement a low hard limit to ensure that if the limit is reached at any point during the month, any further requests will be denied. You can set up both hard and soft limits at [https://platform.openai.com/account/billing/limits](https://platform.openai.com/account/billing/limits).
-4. Regular key rotation: Frequently changing your API keys can reduce the risk of misuse. If you observe any unexpected activity, it's important to immediately revoke your API keys. As a preventative measure, you might want to regularly revoke them to avert misuse. Manage your API keys at [https://platform.openai.com/account/api-keys](https://platform.openai.com/account/api-keys).
+No dashboards required.
 
-Remember, wielding AI power requires immense responsibility — it's incumbent upon us all to ensure its careful and secure use.
+== Proof-of-Value Reporting ==
+
+Turns invisible chatbot activity into visible outcomes:
+
+* Usage and engagement trends
+* Evidence of support and efficiency gains
+* Insight you can act on or share
+
+Ideal for agencies, consultants, and teams who need to justify ongoing value.
+
+== Key Features ==
+
+* Conversation Digest summaries
+* Proof-of-value reporting
+* Reports are designed to be shared as-is, without explanation
+* Supports multiple AI engines (OpenAI, Azure OpenAI, NVIDIA, Anthropic, Mistral, DeepSeek, Google, JAN.AI)
+* Knowledge Navigator for site-aware responses
+* Custom assistants for specific purposes
+* Conversation logging with export options
+* Sentiment and engagement signals
+* Optional voice and speech support
+* Embedded or floating chat via shortcode
+
+== Philosophy ==
+
+**Designed for visibility, not guesswork.**
+
+The **Kognetiks Chatbot** helps you understand when AI is helping, when it needs adjustment, and where small changes can quietly make a big difference.
 
 == Installation ==
 
-**Installing Chatbot ChatGPT on Your WordPress Website**
-
-Embark on a journey to elevate your website's interactivity with our Chatbot ChatGPT plugin. Here's how to get started:
-
-1. **Plugin Upload**
-   - Begin by downloading the 'chatbot-chatgpt' plugin folder.
-   - Navigate to your WordPress website's dashboard.
-   - Click on 'Plugins' and select 'Add New'.
-   - Choose the 'Upload Plugin' option at the top of the page.
-   - Upload the 'chatbot-chatgpt' folder and click 'Install Now'.
-
-2. **Plugin Activation**
-   - Once the installation is complete, activate the plugin by clicking 'Activate Plugin'.
-
-3. **API Key Configuration**
-   - After activation, head to 'Settings > Chatbot ChatGPT' in your dashboard.
-   - Enter your OpenAI API key here. (You can obtain this key from [OpenAI API Keys](https://platform.openai.com/account/api-keys) if you haven't already.)
-
-4. **Customizing Your Chatbot**
-   - In the same settings area, tailor the chatbot's appearance and functionality to match your site's style and your specific needs.
-
-5. **Embedding the Chatbot**
-   - You can add the chatbot to any page, footer, or sidebar of your theme.
-   - Use the shortcode `[chatbot_chatgpt]` for a standard chatbot.
-   - For a floating chatbot, use `[chatbot_chatgpt style=floating]`.
-   - If you prefer an embedded chatbot, use `[chatbot_chatgpt style=embedded]`.
-
-6. **Knowledge Navigator Setup**
-   - To fully utilize the capabilities of Chatbot ChatGPT, go back to 'Settings > Chatbot ChatGPT' and click on the 'Knowledge Navigator' tab.
-   - Initiate a site scan to allow the Knowledge Navigator to map and understand your site's content.
-
-7. **Scheduling Knowledge Navigator**
-   - Opt for hourly, daily, or weekly scans through the Knowledge Navigator to ensure the chatbot stays updated with your latest content.
-
-== Your Journey Towards an Interactive Website Begins! ==
-
-With Chatbot ChatGPT installed, you're now equipped to offer a more dynamic, engaging, and responsive experience to your website visitors.
+1. Upload the plugin via Plugins → Add New → Upload Plugin
+2. Activate the plugin
+3. Go to Settings → Kognetiks Chatbot and choose an AI engine
+4. Enter your API key (or connect to a local JAN.AI server)
+5. Add the chatbot using `[chatbot]`, `[chatbot style=floating]`, `[chatbot style=embedded]` or `[chatbot style=embedded assistant="asst_xxxxxxxxxxxxxxxxxxxxxxxx"]`
+6. Optionally use the Knowledge Navigator to teach the chatbot your site content
 
 == Frequently Asked Questions ==
 
-= How do I obtain an API key for ChatGPT? =
+= Does this require coding? =
+No. Setup is point-and-click simple.
 
-To obtain an API key, sign up for an account at [https://platform.openai.com/account/api-keys](https://platform.openai.com/account/api-keys). Once registered, you will have access to your API key.
+= Which LLM engines are supported? =
+You can use ChatGPT, NVIDIA, Anthropic, Mistral, DeepSeek, Google, Azure, or a local JAN.AI server.
 
-= Can I customize the appearance of the chatbot? =
+= How do I know if the chatbot is helping? =
+Kognetiks provides conversation digests and proof-of-value summaries so you can see usage patterns, intent, and engagement without reviewing every conversation.
 
-Yes, the plugin comes with a default style, but you can easily customize the chatbot's appearance by editing the chatbot-chatgpt.css file or adding custom CSS rules to your WordPress theme.
+= Is it GDPR compliant? =
+You control which AI engine processes data. Local AI options keep data on your own server.
 
-You can also customize the name of the chatbot, as well as changing the initial greeting and subsequent greeting.
+== External Services ==
 
-= Is the chatbot available in multiple languages? =
+The **Kognetiks Chatbot** plugin relies on external AI services to provide chatbot functionality. It sends user queries and related data to a third-party AI provider for processing and response generation. By using this plugin, you agree to abide by each service's terms of service and privacy policy:
 
-Yes, Chatbot ChatGPT and the ChatGPT API support many different languages. Set the 'Site Language' option in WordPress to your preference.
+- **OpenAI**: [Terms of Use](https://platform.openai.com/terms) | [Privacy Policy](https://openai.com/policies/privacy-policy/)
+- **Azure OpenAI**: [Terms of Use](https://learn.microsoft.com/en-us/legal/cognitive-services/openai/data-privacy?tabs=azure-portal) | [Privacy Policy](https://www.microsoft.com/en-us/privacy/privacystatement)
+- **NVIDIA**: [Terms of Use](https://www.nvidia.com/en-us/about-nvidia/nv-accounts/) | [Privacy Policy](https://www.nvidia.com/en-us/about-nvidia/privacy-policy/)
+- **Anthropic**: [Terms of Service](https://www.anthropic.com/legal/consumer-terms) | [Privacy Policy](https://docs.anthropic.com/en/docs/legal-center/privacy)
+- **DeepSeek**: [Terms of Use](https://chat.deepseek.com/downloads/DeepSeek%20User%20Agreement.html) | [Privacy Policy](https://chat.deepseek.com/downloads/DeepSeek%20Privacy%20Policy.html)
+- **Mistral**: [Terms of Service](https://mistral.ai/terms#terms-of-service) | [Privacy Policy](https://mistral.ai/terms#privacy-policy)
+- **Google**: [Terms of Use](https://ai.google.dev/gemini-api/terms) | [Privacy Policy](https://policies.google.com/privacy)
+- **JAN.AI**: [About](https://jan.ai/about) | [Privacy Policy](https://jan.ai/docs/privacy-policy)
 
-= Which OpenAI models does the plugin use? =
+**IMPORTANT**:
 
-The plugin supports the gpt-3.5-turbo and gpt-4 models from OpenAI.  These are the same models found in the ChatGPT product from OpenAI.
+- This plugin requires an API key from OpenAI, NVIDIA, Anthropic, DeepSeek, Mistral, Google, or JAN.AI to function. Without an API key, the chatbot cannot process user queries.
 
-The plugin now supports the latest OpenAI model **gpt-4-turbo ('gpt-4-1106-preview')** featuring improved instruction following based on training data up to April 2023.  New models will be added as the become available.
+- Obtain API keys here:
+
+   - [OpenAI API Keys](https://platform.openai.com/account/api-keys)
+   - [Azure API Keys](https://azure.microsoft.com/en-us/pricing/purchase-options/azure-account?icid=ai-services)
+   - [NVIDIA API Keys](https://developer.nvidia.com/nim)
+   - [Anthropic API Keys](https://www.anthropic.com/)
+   - [DeepSeek API Keys](https://platform.deepseek.com/sign_in)
+   - [Mistral API Keys](https://console.mistral.ai/api-keys)
+   - [Google API Keys](https://aistudio.google.com/api-keys)
+
+- By entering your API key from the AI provider of your choice and activating the chatbot, you:
+
+   - Consent to sending user queries and related data to the selected AI provider for processing and response generation.
+   - Agree to abide by the provider's terms of service, pricing, and privacy policy.
+   - Acknowledge that your data, including text submitted by users, may be transferred to and processed by the AI platform in accordance with its privacy policy.
+
+**NOTE**: You are responsible for any fees associated with the use of the selected AI platform. Be sure to review each provider's pricing and usage policies before proceeding.
+
+**Freemius** ([https://freemius.com](https://freemius.com)) is used for optional account connection, licensing, checkout, the 7-day Premium trial, and premium updates. It is not an AI provider and does not process chatbot conversations.
+
+Free chatbot features work if you skip connecting an account. Freemius is contacted when you start a trial, activate a license, open checkout or the pricing/account screens, or opt in to diagnostics.
+
+When that happens, Freemius may receive the site URL, WordPress version, PHP version, plugin version, and the administrator email used for the account. Visitor queries and chatbot messages are never sent to Freemius.
+
+- [Freemius Terms of Service](https://freemius.com/terms/)
+- [Freemius Privacy Policy](https://freemius.com/privacy/)
+
+== Third-Party Libraries ==
+
+**MathJax 3.2.0**
+
+Kognetiks Chatbot includes locally hosted MathJax components for mathematical notation rendering in chatbot conversations.
+
+- License: Apache License 2.0
+- Project: https://www.mathjax.org/
+- Source code: https://github.com/mathjax/MathJax-src
+- Runtime components: https://github.com/mathjax/MathJax
+- The distributed runtime components are included locally; the complete development source is publicly available from the MathJax project.
+
+The bundled MathJax components are configured with additional security controls appropriate for rendering chatbot content.
+
+== Disclaimer ==
+
+WordPress, OpenAI, ChatGPT, NVIDIA, NIM, Anthropic, Claude, DeepSeek, Mistral, Azure, JAN.AI and related trademarks are the property of their respective owners. Kognetiks is an independent entity and is not affiliated with, endorsed by, or sponsored by WordPress Foundation, OpenAI, NVIDIA, Anthropic, DeepSeek, or Mistral or other AI vendor or platform.
 
 == Screenshots ==
 
-1. Initial Chatbot ChatGPT display
-2. Ask Chatbot ChatGPT any question
-3. Get a response from Chatbot ChatGPT
-4. Chatbot ChatGPT running in the embedded mode
-5. Mobile Experience - Initial Chatbot ChatGPT display
-6. Mobile Experience - Ask Chatbot ChatGTP any question
-7. Mobile Experience - Get a response from Chatbot ChatGPT
-8. Mobile Experience - Chatbot ChatGPT minimize (Lower Right)
-9. Chatbot ChatGPT shown in Wide mode
-10. Optional custom Avatars to greet visitors with a configurable message
-11. Avatar greeting with message
-12. Knowledge Navigator Settings
-13. Chatbot ChatGPT response after running Knowledge Navigator
-14. Chatbot ChatGPT is now more context responsive after running Knowledge Navigator
-15. Chatbot ChatGPT has a deep understanding of your site after running Knowledge Navigator
-16. Settings and Options
+1. Proof-of-value reporting
+2. Conversation Digest summary
+3. Floating chatbot
+4. Embedded chatbot
+5. Chatbot settings and configuration
 
 == Changelog ==
 
-= 1.7.5 =
-* Expanded support TF-IDF indexing for WooCommerce product post-type.
-* Corrected  with Custom GPT Assistant not being selected correctly when usissueing the assistant parameter in the shortcode.
+= 2.6.1 - Released TBD =
 
-= 1.7.4 =
-* Enhanced handling for multi-threaded processing has been implemented to efficiently manage simultaneous interactions from multiple chatbot visitors, ensuring an improved experience for each chatter.
+### Security
+* **Public content indexing**: Knowledge Navigator, local knowledge, and context-engine paths now apply shared eligibility rules so private, password-protected, draft, and other nonpublic WordPress content is excluded from indexing and retrieval under those rules.
+* **Generated cache integrity**: Supported Sentential and Lexical generated-cache artifacts are authenticated with HMAC-based signatures. Modified or incomplete artifacts are rejected fail-closed, with controlled recovery instead of loading untrusted cache data.
+* **Generated PHP cache guards**: Applicable generated PHP cache files include direct-access guards and validate authenticated cache data before load.
+* **Signing context update**: Generated-file integrity now uses the versioned signing context `chatbot-chatgpt-gfi-v1`. Previously signed Sentential and Lexical caches are not signature-compatible and must be regenerated after upgrade.
 
-= 1.7.3 =
-* Added support for unlimited Custom GTP Assistants in addition to 'original', 'primary' and 'alternate' short code parameters.
-* Use [chatbot_chatgpt style-"floating" assistant="asst_xxxxxxxxxxxxxxxxxxxxxxxx"] for floating Assistants.
-* Use [chatbot_chatgpt style-"embedded" assistant="asst_xxxxxxxxxxxxxxxxxxxxxxxx"] for embedded Assistants.
-* Moved hard coded css from .js to the .css file for floating wide/narrow and embedded styling.
-* Fixed Updating Failed JSON error when editing pages where the Chatbot ChatGPT shortcode appears.
+### Improvements
+* **Per-site cache storage**: Applicable generated caches are stored under site-specific directories in WordPress uploads, keeping generated data separate from installed plugin source.
+* **Build concurrency**: Exclusive publication locking, caller-bound build ownership, and stale-worker fencing reduce the risk that an older builder overwrites a newer generation.
+* **Interrupted builds**: Recovery handling for abandoned or interrupted cache builds is improved so a stuck build can be resumed or replaced safely.
+* **Legacy cache cleanup**: Optional support is available to inventory and remove obsolete generated-cache artifacts from earlier layouts. Cleanup execution remains off unless explicitly enabled by the site operator; multisite shared-root cleanup has not been broadly validated.
 
-= 1.7.2 =
-* Improved Custom GPI Assistants with update thread handling for improved performance.
-* Use [chatbot_chatgpt style=floating assistant=primary] to display the chatbot as floating using your primary assistant.
-* Use [chatbot_chatgpt style=embedded assistant=primary] to display the chatbot as embedded using your primary assistant.
-* Use [chatbot_chatgpt style=floating assistant=alternate] to display the chatbot as floating using your alternate assistant.
-* Use [chatbot_chatgpt style=embedded assistant=alternate] to display the chatbot as embedded using your alternate assistant.
-* **Expanded the the list of HTML tags removed durning the Knowledge Navigator scan.**
-* **Enhanced handling of special characters such as 'á' or 'é' found in non-English languages.**
-* **Localization for stop words, learning messages, and error messages based on Site Language settings**
+### Upgrade Notes
+* After upgrading to 2.6.1, regenerate Sentential and Lexical generated caches so they are signed with the new integrity format and signing context.
+* Do not treat cache integrity authentication as a guarantee that every executable file on the server is harmless; it authenticates supported generated artifacts the plugin manages.
 
-= 1.7.1 =
-* Added option to have none, random or custom learnings messages.
-* Added support for an embedded chatbot or floating chatbot.
-* Use [chatbot_chatgpt] or [chatbot_chatgpt style=floating] to display the chatbot as a floating chatbot.
-* Use [chatbot_chatgpt style=embedded] to display the chatbot as an embedded chatbot.
+= 2.6.0 - Released 2026-11-17 =
 
-= 1.7.0 =
-* Corrected logic error to chatbot's response when no enhanced response was available.
+### Security
+- Fixed a stored cross-site scripting vulnerability involving MathJax rendering of untrusted mathematical expressions.
+- Added secure mathematical rendering that prevents unsafe URLs and executable attributes from being introduced into chatbot content.
+- Restricted MathJax processing to chatbot content, preventing the plugin from interpreting unrelated WordPress comments and page content.
+- Improved MathJax initialization, dependency isolation, and asset versioning.
 
-= 1.6.9 =
-* Added additional installation and support information for using Custom GPT Assistants.
-* Added enhanced diagnostic and error logging for developers.
+### Compatibility
+- Preserved mathematical notation rendering in chatbot conversations.
+- Improved compatibility with other plugins that use MathJax.
 
-= 1.6.8 =
+= 2.5.9 - Released 2026-11-12 =
+
+### Improvements
+* **Open-tab conversations**: Model memory and Assistants or Responses conversation ids now stay with the open browser tab, the page, and the assistant. Refresh continues that visit. A new tab, or a return after the tab is closed, starts a new provider conversation. Clear deletes that visit's memory and starts a new one. Older conversation ids are not resumed.
+* **Account switch**: With Conversation Continuation on, the saved transcript belongs to the WordPress user. Another account in the same tab does not see the previous transcript. Continuation still defaults to Off.
+* **Signed visitor cookie**: Send, erase, upload, and queue status refuse a session id that does not match this browser's signed cookie. Read aloud follows the account and the open tab, and no longer falls back to the conversation log.
+* **Personal data and logs**: Export and Erase Personal Data include an account's chatbot messages. Error and widget logs store a keyed IP token instead of the raw address, and those folders deny direct web access on Apache.
+* **Message limits**: The server enforces the saved visitor and user message caps before it calls the AI provider. A prompt over 4,000 characters is refused. Guests are limited to 10 messages per minute per address, and each account, including administrators, to 20 per minute. A guest must stay under both the signed visitor cookie and the address, so a new cookie leaves the address count in place. Until a visitor limit is saved, the default is 20 messages per day. A limit already saved stays as it was saved.
+
+### Documentation
+* **Privacy**: A new privacy guide explains who can see a conversation, the settings that change that, and what remains visible when conversation logging or digest email is on.
+
+= 2.5.8 - Released 2026-11-11 =
+
+### Bug Fixes
+* **OpenAI reasoning models**: Chat requests for GPT-5 and later, and for the o-series, now send max_completion_tokens and omit temperature and top_p, which those models reject.
+
+= 2.5.7 - Released 2026-11-09 =
+
+### Bug Fixes
+* **Save Settings on GPT Assistants**: Assistant ID and Common Name on the new-assistant row were marked required for the whole settings form, so the browser blocked Save Settings until both were filled in. Those fields are required only when you click Add New Assistant.
+* **Responses API errors**: An OpenAI error, such as a missing vector store, was saved in the conversation log and then replaced with the generic visitor message. It was not written to the error log. The API message is now recorded with prod_trace before that replacement.
+
+= 2.5.6 - Released 2026-11-07 =
+
+### New Features
+* **Local mode for hosted prompts**: OpenAI retires hosted Prompt Objects (`pmpt_`) on 30 November 2026. Manage Assistants can keep a prompt on Bridge, which still sends the hosted prompt, or switch it to Local, which sends the model, Additional Instructions, and vector stores saved in WordPress. Existing prompts stay on Bridge until you save Local mode. The update leaves hosted instructions, models, and tools where they are, so copy what you need before you switch.
+* **Prompt retirement notice**: While a `pmpt_` row still needs that migration, administrators see a warning with a link to the Local mode guide. Dismiss applies to the current set of rows. A later return to Bridge shows the warning again.
+
+### Improvements
+* **Manage Assistants**: Each saved assistant opens in a Details panel for appearance, messages, knowledge, and Hosted Prompt Mode. One row can store several vector store IDs, separated by commas.
+* **Per-assistant model**: A GPT Assistants row can save its own model, or follow the site ChatGPT Model Default. A `model` attribute on the shortcode overrides the row model. Bridge keeps using the hosted prompt's model.
+* **Shared assistant IDs**: Requests carry the assistants-table row, so two rows that share an assistant ID each keep their own configuration.
+* **OpenAI conversation continuity**: The next message starts a new Responses conversation when the effective mode, model, instructions, or file search changes. The reply is written to the conversation that produced it. Clearing that chatbot drops a reply still in flight, and an older reply is discarded once a newer one is underway.
+* **Gemini models**: Google no longer serves Gemini 2.0 Flash. A saved `gemini-2.0-flash` id is rewritten to `gemini-3.8-flash`. Gemini 3 requests omit temperature, which those models reject.
+
+### Bug Fixes
+* **Assistant text on save**: Quotes, apostrophes, and intentional backslashes in assistant settings changed on every save because WordPress slashes form data. They now stay as entered.
+* **Numbered shortcodes**: `[chatbot-n]`, `[assistant-n]`, and `[agent-n]` were registered for every number up to the highest row id. One high id could exhaust memory. Only saved rows are registered now.
+
+= 2.5.5 - Released 2026-11-01 =
+
+### Bug Fixes
+* **Anthropic replies**: Current Claude models can return a thinking block before the answer. The plugin read only the first block, so a successful reply was replaced with a generic API error. Replies are now taken from the text blocks. Haiku 5.5, Sonnet 5, and Opus 5 turn thinking off so the token cap is available for the answer. Sonnet 5.5 uses between-tools thinking, which does not spend that cap before a normal chat reply.
+* **Anthropic output limit**: Opus 5.5 and Fable keep thinking on, and those thinking tokens count against the max tokens setting. A setting below 4,000 is sent as 4,000 for those models. If the model still uses the whole cap before it writes a reply, the chatbot names the model and asks you to increase the Anthropic max tokens setting.
+
+= 2.5.4 - Released 2026-10-31 =
+
+### Bug Fixes
+* **Anthropic model list**: The Anthropic model list had become stale. It is now refreshed from the API.
+
+= 2.5.3 - Released 2026-10-29 =
+
+### Bug Fixes
+* **Transcript download**: Download Transcript now saves a text file in the browser from the conversation shown in that chatbot.
+
+= 2.5.2 - Released 2026-10-28 =
+
+### Bug Fixes
+* **Retired OpenAI models**: OpenAI retired `gpt-3.5-turbo` and `gpt-image-1` on 23 October 2026, and the plugin was still sending them when no newer model was saved. Chat now uses `gpt-5.6-terra` (or `gpt-5.6-sol` for the old `gpt-4` ids), and images use `gpt-image-2.5-flare`. A saved model that is still available is left as you set it.
+
+= 2.5.1 - Released 2026-10-19 =
+
+### Bug Fixes
+* **Security token on send**: Sending a message could show "Oops! Security token is missing. Please refresh the page." The shortcode replaced the page settings after the security token was created, so Send no longer had a token. The shortcode now keeps that token.
+
+= 2.5.0 - Released 2026-10-09 =
+
+### Bug Fixes
+* **File upload and download handling**: Uploaded files, and files saved from an assistant reply, were kept with fewer checks than intended and could use a name supplied with the file. Uploads now require a logged-in user who is allowed to upload, and only when file uploads are turned on. Files are checked against an allowed type list, saved under a name the plugin generates, and the upload, download, audio, and transcript folders no longer run scripts.
+
+= 2.4.9 - Released 2026-10-04 =
+
+### Bug Fixes
+* **Read aloud cost controls**: The text-to-speech endpoint now stays off when Read Aloud is disabled, rate-limits guests and non-administrators to 5 requests per 10 minutes per IP, and speaks only the latest stored chatbot reply (capped at 2,000 characters, 4,096 hard maximum). Arbitrary visitor text is no longer sent to the paid speech API.
+
+= 2.4.8 - Released 2026-09-17 =
+
+### New Features
+* **Signed remote widget**: Embed the chatbot on allowlisted remote sites via `/kognetiks-chatbot-widget/` using HMAC tokens bound to each domain + assistant pair. Supporting browsers are limited with CSP `frame-ancestors`. Referer is logged for audit only and is not used for authorization. Remote access stays off until you enable it.
+
+### Improvements
+* **OpenAI Responses migration**: OpenAI `asst_` IDs now chat through the Responses API (Assistants API sunset). Local Common Name and Additional Instructions are sent with each call. Hosted `pmpt_` prompt objects remain a temporary bridge until 30 November 2026.
+* **Vector stores (file search)**: GPT Assistants rows can store an OpenAI Vector Store ID (`vs_…`). Responses calls then send `file_search` so large PDFs stay searchable without pasting them into Additional Instructions.
+* **AJAX nonce refresh**: Chat sessions can refresh expired nonces. Refresh requires a valid message nonce, is rate-limited for guests, and only returns admin unlock/reset tokens to users with `manage_options`.
+* **Internationalization**: Plugin header now declares Text Domain and Domain Path; translations load from `/languages`. A `chatbot-chatgpt.pot` template is bundled.
+
+### Bug Fixes
+* **Legacy widget bootstrap**: `widgets/chatbot-widget-endpoint.php` no longer walks parent directories to load WordPress; it only redirects to the signed WordPress endpoint.
+* **Uninstall**: Delete-on-uninstall now runs after Freemius uninstall as well as a native WordPress uninstall.
+* **KFlow conversation lookup**: Visitor answers are now fetched with `$wpdb->prepare()` so session, user, page, and assistant IDs cannot alter the conversation-log query.
+
+= 2.4.7 - Released 2026-08-12 =
+
+### Improvements
+* **Lexical Context Model**: Major upgrades to on-site answer quality, including answer intent detection, fact condensation, template-based synthesis, quality gates, IDF scoring, query expansion, and scheduled lexical cache builds.
+* **Local AI (JAN.AI)**: Updated Local API integration for compatibility with JAN.AI Version 8.0, including model discovery and chat-completions handling improvements.
+* **Assistants Admin UI**: Refined OpenAI, Azure, and Mistral assistant/agent management table action buttons for clearer WordPress admin styling.
+* **Documentation**: Fixed missing images, broken links, and orphaned documentation pages.
+
+### Bug Fixes
+* **Lexical Context Reliability**: Fixed lexical context timeouts and stabilized retrieval/build behavior for larger corpora.
+* **Conversation Handling**: Improved erase-conversation and related helper-path robustness for Local AI and frontend flows.
+
+= 2.4.6 - Released 2026-02-13 =
+
+### Bug Fixes
+* **Uninstall**: Fixed uninstall process and version handling.
+
+= 2.4.5 - Released 2026-02-12 =
+
+### New Features
+* **OpenAI Prompts (Responses API)**: Shortcode now supports prompt IDs (`pmpt_...`) in addition to assistant IDs (`asst_...`) for OpenAI Responses API usage.
+* **Conversation Logging**: Added option to retain conversation logs indefinitely.
+
+### Improvements
+* **Documentation**: Updated documentation for OpenAI Prompts (Responses API) and Conversation Logging.
+
+### Bug Fixes
+* **PHP execution time**: Fixed timeouts on long-running API calls by temporarily adjusting and restoring `max_execution_time` for OpenAI Chat Completions and Assistants API requests.
+
+= 2.4.4 - Released 2026-02-07 =
+
+### Improvements
+* **Documentation**: Added Unanswered Questions Detection Analysis documentation.
+* **Vendor management**: Refined free→trial→premium upgrade path and messaging.
+* **Reporting**: Modal prompts conversation logging when enabling digest or proof-of-value reports.
+* **Uninstall**: Improved uninstall process and version handling.
+
+### Bug Fixes
+* Suppressed vendor notices and quieted third-party warnings.
+* Replaced select error_log calls with back_trace for cleaner debugging.
+
+= 2.4.3 - Released 2026-01-24 =
+
+### Bug Fixes
+
+* **Bug Fixes**: Fixed unsaved changes modal and assistant management.
+
+= 2.4.2 - Released 2026-01-14 =
+
+### Bug Fixes
+
+* **Bug Fixes**: Premium features bug fixes and improvements.
+
+= 2.4.1 - Released 2026-01-06 =
+
+### New Features
+* **Automated Email Reports**: Added Conversation Digest and Proof of Value Reports email functionality with scheduling options
+* **Enhanced Fallback Pattern Matching**: Improved detection of unanswered questions by including human messages with clarification/confusion patterns in top unanswered questions query
+* **Unsaved Changes Modal**: Added modal to warn users about unsaved changes in settings
+* **Insights Tab UI Enhancements**: Minor UI upgrades to the Insights tab for better user experience
+
+### Improvements
+* **Email Scheduling**: Enhanced scheduling system for Conversation Digest and Proof of Value emails with proper enable/disable functionality
+* **Query Execution**: Added detailed comments and debug logging for SQL query execution in fallback pattern matching
+* **Internationalization**: Added global translations for fallback pattern values to various language files
+* **Terminology Update**: Renamed "analytics" to "insights" throughout the codebase for better clarity
+* **Documentation**: Updated documentation including proof of value email examples and conversation digest email guides
+* **Settings UI**: Added links to view reports, "remind me later", and dismiss buttons for better user workflow
+
+### Bug Fixes
+* Fixed options saving functionality in settings
+* Fixed unscheduling of automated emails when disabled
+* Corrected footer content for free and premium tiers in Proof of Value reports
+* Removed redundant sections from Proof of Value reporting
+
+= 2.4 - Released 2025-12-23 =
+
+### New Features
+* **Ukrainian Language Support**: Added comprehensive Ukrainian language translation support with 131+ translated strings for chatbot-user interaction messages.
+
+### Bug Fixes
+* Fixed "headers already sent" errors affecting assistant API calls and conversation handling.
+* Resolved infinite retry loop issues with OpenAI and Azure assistants.
+* Improved graceful fallback handling when translation files are missing.
+* Enhanced error handling for "system is busy processing" scenarios.
+* Fixed deprecated error messages and warnings for PHP 8.5.0 compatibility.
+* Fixed duplicate request detection errors and clear conversation failures across all API providers.
+* Resolved SQL injection vulnerabilities in transient cleanup functions.
+
+### Improvements
+* Adjusted Token Usage font styling in dashboard widget to eliminate overflow issues.
+* Updated OpenAI documentation links and fixed formatting issues throughout documentation.
+* Improved code organization and maintainability.
+
+= 2.3 - Released 2025-04-24 =
+
+### New Features
+* **Google API**: Added support for Google's API for advanced conversational capabilities.
+* **Insights Dashboard**: Comprehensive dashboard providing conversation statistics, sentiment analysis, engagement metrics, and token usage tracking.
+* **Mistral API**: Added Settings and API for Mistral's chat completions and agents, including realtime websearch support.
+* **Conversation Digest**: Added feature to send conversation digest to site admin via email.
+* **Conversation Locking**: Implemented mechanism to prevent multiple simultaneous requests.
+* **JAN.AI Local Server**: Updated support for JAN.AI local server v0.6.8 with API key support.
+
+### Improvements
+* Improved conversation history display for logged-in users.
+* Enhanced input processing to handle impatient user interactions more gracefully.
+* Fixed dashboard widget errors and improved LaTeX rendering functionality.
+* Improved error logging for developers.
+
+= 2.2 - Released 2024-11-22 =
+
+### New Features
+* **Azure OpenAI**: Added support for Azure OpenAI API.
+* **DeepSeek API**: Added support for DeepSeek's API and Reasoner model (DeepSeek-R1).
+* **Anthropic API**: Added support for Anthropic's API.
+* **Multiple Language Translations**: Added translations for Czech, German, Spanish, French, Italian, Polish, Portuguese, and Russian.
+* **Customizable Icons**: Added support for custom icons to replace default chatbot icons.
+* **Sentential Context Model**: Added beta support for response generation using site content without external AI platforms.
+* **Display Message Count**: Added setting to display message count in chatbot responses (e.g., 29/50).
+* **Conversation Transcript**: Added feature to send conversation transcript to site admins.
+* **Dashboard Widget**: Added widget to display chatbot statistics and token usage in WordPress admin.
+* **Custom Post Types**: Added support for custom post types to Knowledge Navigator.
+
+### Improvements
+* Enhanced Assistant context with site content for improved responses.
+* Improved Knowledge Navigator for more accurate and relevant responses.
+* Added glyph rendering support (enable/disable).
+* Improved response formatting for better readability.
+* Added option to include post/page excerpts in chatbot responses.
+* Enhanced security for assistant management and support page access.
+* Improved rate limit exceeded error handling with automatic retry.
+* Performance improvements with minimized database calls.
+
+= 2.1 - Released 2024-08-22 =
+
+### New Features
+* **NVIDIA NIM API**: Added support for NVIDIA's NIM API.
+* **Speech Recognition**: Added support for speech recognition to transcribe speech into text.
+* **Remote Server Access**: Added feature to allow access to assistants from remote servers with whitelisting mechanism.
+* **Message Limit Periods**: Added options to set message limits for visitors and logged-in users (Hourly, Daily, Weekly, Lifetime).
+* **Math Handling**: Enhanced chatbot's ability to render complex mathematical expressions.
+
+### Improvements
+* Improved conversation continuity for visitors and logged-in users across sessions.
+* Enhanced Knowledge Navigator algorithm to prioritize search results by relevance and recency.
+* Improved table formatting in chatbot responses.
+* Fixed script load order to prevent incorrect style application.
+* Code cleanup and optimization with standardized variable names.
+* Added JavaScript version control for cache busting.
+* Improved conversation log CSV export handling.
+* Fixed charset fallback to utf8 when utf8mb4 is not supported.
+* Added option to suppress footer chatbots when embedded on page.
+
+= 2.0 - Released 2024-05-09 =
+
+### New Features
+* **Enhanced Assistant Management**: New intuitive interface for managing all chatbot Assistants.
+* **Assistant Configuration**: Added Max Prompt Tokens, Max Completion Tokens, Temperature, and Top P settings for Assistants.
+* **Dynamic Shortcodes**: Added support for dynamic shortcodes with Assistant ID selection.
+* **Transcript Download**: Added option for users to download conversation transcripts.
+* **File Download Support**: Added support for downloading files generated on OpenAI platform.
+* **Custom Error Handling**: Added option to display custom error messages to users.
+* **Model Support**: Dynamic addition of latest OpenAI models including gpt-4o and gpt-4o-mini.
+* **Error Log Management**: Added ability to manage, download, and delete chatbot error logs.
+* **Conversation Continuation**: Added setting to enable conversation continuation after returning to previously visited pages.
+* **Whisper API Prompting**: Improved speech-to-text prompting capabilities.
+* **Interaction Limiting**: Expanded interaction limiting for visitors and logged-in users.
+
+### Improvements
+* Improved Knowledge Navigator settings tab organization.
+* Enhanced security for file upload options.
+* Improved shortcode handling and Assistant selection.
+* Revised reporting settings layout and export functions.
+* Fixed conversation logging and session handling.
+* Improved image sizing and Knowledge Navigator analysis capabilities.
+
+= 1.9 - Released 2024-02-21 =
+
+### New Features
+* **Plugin Rebranding**: Changed name to Kognetiks Chatbot.
+* **Voice Options**: Added voice options (Allow, Echo, Fable, Onyx, Nova, Shimmer) and output formats (MP3, Opus, AAC, FLAC, WAV, PCM).
+* **Image and Speech Generation**: Added support for DALL-E image generation and TTS text-to-speech models.
+* **Multiple File Uploads**: Enabled multiple file uploads to Assistants.
+* **Conversation History Shortcode**: Added [chat_history] shortcode for logged-in users.
+* **Hot Prompts**: Added option to call chatbot with hot prompts via shortcode.
+* **Thread Retention**: Added thread retention periods (default 36 hours, up to 720 hours) for Assistant conversation continuity.
+* **Transcript Downloads**: Added option to download transcripts to text files.
+* **Customizable Input Rows**: Added option to set number of rows for message input (1-10).
+* **Assistant API Versioning**: Added option to select OpenAI Assistants v1 or v2 API.
+* **Daily Message Limits**: Added daily chatbot message limit (defaults to 999).
+
+### Improvements
+* Improved chatbot responses with bullet points and titles for links.
+* Enhanced Knowledge Navigator for large sites with TF-IDF scoring depth parameter.
+* Expanded enhanced responses from 1 to selectable number (1-10).
+* Improved conversation clearing and inter-page handling.
+* Enhanced HTML markup handling in responses.
+* Improved Knowledge Navigator to include/exclude posts, pages, products, and comments.
+* Re-sequenced custom CSS loading for easier customization.
+* Added audience choice options (All Audiences, Logged-in Only, Visitors Only).
+* Comprehensive cleanup upon plugin uninstallation.
+
+= 1.8 - Released 2024-01-24 =
+
+### New Features
+* **Custom Avatars**: Added support for custom avatars with settings page.
+* **Appearance Settings**: Added Appearance Chatbot settings tabs to override CSS.
+* **Token Reporting**: Added reporting and data export for prompt, completion, and total tokens.
+* **Conversation Logging**: Added conversation logging to retain visitor and chatbot exchanges.
+* **Alternate API Endpoints**: Added support for alternate API endpoints via URL setting.
+* **Timeout Settings**: Added adjustable timeout settings to prevent long-running queries.
+
+### Improvements
+* Improved mobile experience with active adjustments for orientation changes.
+* Enhanced conversation continuity for longer interactions.
+* Added conversation reset functionality.
+* Improved CSS organization and removed unnecessary styling.
+* Fixed font color in appearance settings.
+* Added user customizable CSS rules support.
+* Fixed iOS and Chrome mobile issues.
+* Improved file download handling for conversation and interaction data.
+
+= 1.7 - Released 2023-12-07 =
+
+### New Features
+* **OpenAI Assistants Support**: Added support for Custom GPTs developed in OpenAI Playground.
+* **Unlimited Assistants**: Added support for unlimited Assistants with shortcode parameters.
+* **Embedded and Floating Chatbots**: Added support for embedded or floating chatbot styles via shortcode.
+* **Learning Messages**: Added option for none, random, or custom learning messages.
+* **File Uploads**: Added file uploads to Assistants for processing, search, and retrieval.
+* **Multi-line Input**: Expanded input to accommodate multi-line for both embedded and floating styles.
+* **Conversation Logging**: Added conversation logging to retain visitor and chatbot exchanges.
+
+### Improvements
+* Improved Custom GPT Assistants with update thread handling.
+* Enhanced Knowledge Navigator with expanded HTML tag removal and special character handling.
+* Added localization for stop words, learning messages, and error messages.
+* Improved conversation continuity across pages.
+* Enhanced multithreading processing for multiple simultaneous interactions.
+* Reduced wait duration when using Assistants.
+* Fixed GPT Assistant selection in shortcodes.
+* Improved conversation reset and clearing functionality.
+
+= 1.6 - Released 2023-07-31 =
+
+### New Features
+* **Knowledge Navigator**: Added innovative component to perform in-depth analysis of website for better, context-aware responses.
+* **Cron Scheduling**: Added cron scheduling for Knowledge Navigator to refresh knowledge base (hourly, daily, weekly).
+* **Knowledge Navigator Analysis**: Added analysis tool to download results as CSV for insights.
+* **Custom Buttons**: Added option for two user-configurable buttons at bottom of chatbot.
+* **API Key Validation**: Added option to check API key validity.
+* **Echo Knowledge Base Support**: Added support for Echo Knowledge Base (EKB) post_type.
+* **GPT-4 Turbo Support**: Expanded OpenAI models to include GPT-4 Turbo.
+* **Seasonal Avatars**: Added expanded selection of seasonal avatars (Chinese New Year, Christmas, Fall, Halloween, Spring, Summer, Thanksgiving, Winter).
+
+### Improvements
+* Updated Knowledge Navigator acquisition of site content.
+* Added reporting of chatbot interactions to Knowledge Navigator.
+* Improved Knowledge Navigator handling of site content.
+* Enhanced CSS adaptation for theme compatibility.
+* Improved formatting of chatbot responses.
+* Added custom chatbot message prompt option.
+* Enhanced diagnostic and error logging for developers.
 * Added output buffering.
 
-= 1.6.7 =
-* The Chatbot ChatGPT for WordPress now supports Custom GPTs developed in the OpenAI Playground.
-* See [https://platform.openai.com/docs/assistants/overview](https://platform.openai.com/docs/assistants/overview) to learn more about Assistants.
-* Added an expanded selection of seasonal avatars celebrating Chinese New Year, Christmas, Fall, Halloween, Spring, Summer, Thanksgiving, and Winter.
-* Enhanced CSS adaptation to improve compatibility across different themes.
-* Improved formatting of responses from the chatbot for clearer and more user-friendly communication.
-* Minor updates to the Reporting (formatting and fonts).
+= 1.5 - Released 2023-07-26 =
 
-= 1.6.6 =
-* Expanded the list of OpenAI models supported - See Settings - API/Model now supports GPT-4 Turbo ('gpt-4-1106-preview' with training data up to April 2023).
-* Added a new option to customize the chatbot's message prompt - See Settings, then Settings.
+### New Features
+* **Avatar Support**: Added support for avatars and avatar greetings.
+* **Visitor Detection**: Added support to open chatbot for new visitor vs returning visitor.
+* **AI Disclaimer**: Added additional phrases to add or remove default AI disclaimer.
+* **Diagnostics Toggle**: Added option to turn on/off diagnostics for developer support.
 
-= 1.6.5 =
-* Added option for two user configurable buttons at the bottom of the chat bot - See Settings - Custom Buttons.
-* User configurable buttons can direct chatters to contact forms, email, or other pages.
-* Added a new option to check API key validity - See Settings > Diagnostics & Notices.
-* Added support for Echo Knowledge Base (EKB) post_type - Ver 1.6.5.
-* Minor updates to the Knowledge Navigator for better handling of site content.
+### Improvements
+* Fixed conversation appending multiple times.
+* Fixed inconsistent variable names.
 
-= 1.6.4 =
-* Minor Updates
+= 1.4 - Released 2023-04-16 =
 
-= 1.6.3 =
-* Updated Knowledge Navigator acquisition of site content.
-* Added reporting of chatbot interactions to the Knowledge Navigator.
+### New Features
+* **GPT-4 API Support**: Added support for GPT-4 API in settings.
+* **Max Tokens**: Added support for max tokens (maximum number of tokens to generate).
+* **Bot Message Modes**: Added support for narrow or wide bot message modes.
 
-= 1.6.2 =
-* Added cron scheduling for the Knowledge Navigator to refresh the knowledge baes hourly, daily, and weekly, as well as to cancel schedule.
-* Added Knowledge Navigator Analysis to facilitate downloading results as a CSV file for insights into Knowledge base.
+### Improvements
+* Updated start bot open or closed option.
+* Updated Setting Page with tabs for API/Model, Greetings, and Support.
+* Updated directory assets.
 
-= 1.6.1 =
-* Added the Knowledge Navigator which is an innovative component of our plugin designed to perform an in-depth analysis of your website for better, more contextual relevant responses by the chatbot.
+= 1.3 - Released 2023-04-16 =
 
-= 1.6.0 =
-* Corrected for inconsistent variable name.
-
-= 1.5.1 =
-* Corrected for conversation appending multiple times.
-
-= 1.5.0 =
-* Added support for an avatar and avatar greetings.
-* Added support the open chatbot for new visitor vs returning visitor.
-* Added additional phrases to the add or removed default AI disclaimer.
-* Added an option to turn on/off diagnostics for developer support.
-
-= 1.4.2 =
-* Added support for the GPT-4 API in settings - requires access to gpt-4 API, see [https://openai.com/waitlist/gpt-4-api](https://openai.com/waitlist/gpt-4-api).
-* Added support for max tokens (the maximum number of tokens to generate in the completion).
-* Added support for narrow or wide bot message modes (other options coming soon).
-
-= 1.4.1 = 
-* Updated start bot open or closed.
-* Add or remove default AI disclaimer.
-
-= 1.4.0 =
-* SVN Update Error - 1.2.0 did not update to 1.3.0.
-
-= 1.3.0 =
 * Updated Setting Page adding tabs for API/Model, Greetings, and Support.
 * Updated directory assets.
 
-= 1.2.0 =
-* Removed initial styling on bot to ensure it renders at the appropriate time.
-* Save the conversation locally between bot sessions in local storage.
+= 1.2 - Released 2023-04-09 =
 
-= 1.1.0 =
-* If bot is closed stay closed or if open stay open when navigating between pages.
-* Ensure the Dashicons font is properly enqueued.
-* Added options to change Bot Name, start with the bot Open or Closed, and option to personalize Initial and Subsequent Greetings by the bot.
+* Removed initial styling on bot to ensure proper rendering timing.
+* Added local storage to save conversation between bot sessions.
 
-= 1.0.0 =
+= 1.1 - Released 2023-04-08 =
+
+* Added bot state persistence when navigating between pages (stays open or closed).
+* Ensured Dashicons font is properly enqueued.
+* Added options to change Bot Name, start with bot Open or Closed, and personalize Initial and Subsequent Greetings.
+
+= 1.0 - Released 2023-03-28 =
+
 * Initial release.
 
 == Upgrade Notice ==
