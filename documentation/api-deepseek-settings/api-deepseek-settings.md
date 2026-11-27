@@ -2,11 +2,11 @@
 
 The **Kognetiks Chatbot** plugin requires proper configuration to function correctly. Follow the steps below to set up your plugin:
 
-![DeepSeek API](api-deepseek-settings.png)
+<img src="api-deepseek-settings.png" alt="DeepSeek API" style="width:auto;height:auto;">
 
 1. **DeepSeek API Key**:
 
-   - **Description**: This field is for your DeepSeek API key, which is necessary for the plugin to access the NVIDIA functionality.
+   - **Description**: This field is for your DeepSeek API key, which is necessary for the plugin to access the DeepSeek functionality.
    - **How to obtain**: You can get your API key by signing up at [DeepSeek](https://platform.deepseek.com/sign_in).
    - **Input**: Paste your API key in the provided field.
 
@@ -23,4 +23,5 @@ The **Kognetiks Chatbot** plugin requires proper configuration to function corre
 
 ---
 
+- **[Back to API DeepSeek Settings](api-deepseep-model-settings.md)**
 - **[Back to the Overview](/overview.md)**

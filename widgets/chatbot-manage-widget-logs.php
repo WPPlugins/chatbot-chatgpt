@@ -14,7 +14,7 @@ if ( ! defined( 'WPINC' ) ) {
 }
 
 // Retrieve widget log file names
-function chatbot_chatgpt_manage_widget_logs() {
+function chatbot_manage_widget_logs() {
 
     global $chatbot_chatgpt_plugin_dir_path;
 
@@ -31,7 +31,9 @@ function chatbot_chatgpt_manage_widget_logs() {
         $scanned_dir = scandir($chatbot_logs_dir);
     } else {
         // Handle the error, e.g., log it, create the directory, or throw an exception
-        error_log("Directory not found: " . $chatbot_logs_dir);
+        if ( defined('WP_DEBUG') && WP_DEBUG ) {
+            error_log('[Chatbot] [chatbot-manage-widget-logs.php] Directory not found: ' . $chatbot_logs_dir);
+        }
         // Optionally, create the directory
         // mkdir($chatbot_logs_dir, 0777, true);
         // Then, you might want to scan it again or handle the situation differently
@@ -55,11 +57,8 @@ function chatbot_chatgpt_manage_widget_logs() {
         return;
     }
 
-    // DIAG - Log files for troubleshooting - Ver 2.0.7
-    // back_trace( 'NOTICE', 'chatbot_chatgpt_manage_widget_logs', 'Files: ' . print_r($files, true));
-
-    // Start HTML output with styling
-    $output = '<style>
+    // CSS is echoed separately. wp_kses_post() strips <style> and leaves the rules as visible text.
+    $css = '
         .widget-log-templates-display {
             overflow-x: auto; /* Add horizontal scroll if needed */
         }
@@ -78,9 +77,9 @@ function chatbot_chatgpt_manage_widget_logs() {
         .widget-log-templates-display th {
             background-color: #f2f2f2;
         }
-    </style>';
+    ';
 
-    $output .= '<div class="wrap widget-log-templates-display">';
+    $output = '<div class="wrap widget-log-templates-display">';
 
     $output .= '<form method="post" action="">';
     $output .= '<table>';
@@ -109,7 +108,21 @@ function chatbot_chatgpt_manage_widget_logs() {
     $output .= '</form>';
     $output .= '</div>';
 
-    echo $output; // Output the generated HTML
+    $allowed_html = array(
+        'div'   => array( 'class' => true ),
+        'p'     => array(),
+        'form'  => array( 'method' => true, 'action' => true ),
+        'table' => array(),
+        'thead' => array(),
+        'tbody' => array(),
+        'tr'    => array(),
+        'th'    => array(),
+        'td'    => array(),
+        'a'     => array( 'href' => true, 'class' => true ),
+    );
+
+    echo '<style>' . wp_kses( $css, array() ) . '</style>';
+    echo wp_kses( $output, $allowed_html );
 
     return;
 }
@@ -118,6 +131,11 @@ function chatbot_chatgpt_manage_widget_logs() {
 function handle_widget_log_actions() {
 
     global $chatbot_chatgpt_plugin_dir_path;
+
+    // Security: Require admin capability - widget log management is admin-only
+    if ( ! current_user_can( 'manage_options' ) ) {
+        wp_die( esc_html__( 'You do not have sufficient permissions to access this page.', 'chatbot-chatgpt' ), 403 );
+    }
 
     if (!isset($_GET['action']) || !isset($_GET['_wpnonce'])) {
         return;
@@ -159,7 +177,7 @@ function handle_widget_log_actions() {
             $file_path = $chatbot_logs_dir . $file;
 
             if (file_exists($file_path)) {
-                unlink($file_path);
+                wp_delete_file($file_path);
                 wp_redirect(admin_url('admin.php?page=chatbot-chatgpt&tab=tools')); // Redirect to plugin page
                 exit;
             } else {
@@ -177,7 +195,7 @@ function handle_widget_log_actions() {
             foreach ($files as $file) {
                 $file_path = $chatbot_logs_dir . $file;
                 if (file_exists($file_path)) {
-                    unlink($file_path);
+                    wp_delete_file($file_path);
                 }
             }
 
@@ -189,9 +207,7 @@ function handle_widget_log_actions() {
             wp_die('Invalid action');
     }
 }
-add_action('admin_post_nopriv_download_widget_log', 'handle_widget_log_actions');
+// Admin-only: no admin_post_nopriv_* - unauthenticated users cannot manage widget logs
 add_action('admin_post_download_widget_log', 'handle_widget_log_actions');
-add_action('admin_post_nopriv_delete_widget_log', 'handle_widget_log_actions');
 add_action('admin_post_delete_widget_log', 'handle_widget_log_actions');
-add_action('admin_post_nopriv_delete_all_widget_logs', 'handle_widget_log_actions');
 add_action('admin_post_delete_all_widget_logs', 'handle_widget_log_actions');

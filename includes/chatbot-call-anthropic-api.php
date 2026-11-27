@@ -14,7 +14,7 @@ if ( ! defined( 'WPINC' ) ) {
 }
 
 // Call the Anthropic API
-function chatbot_call_anthropic_api($api_key, $message) {
+function chatbot_call_anthropic_api($api_key, $message, $user_id = null, $page_id = null, $session_id = null, $assistant_id = null, $client_message_id = null) {
 
     global $session_id;
     global $user_id;
@@ -29,67 +29,81 @@ function chatbot_call_anthropic_api($api_key, $message) {
     
     global $errorResponses;
 
-    // DIAG - Diagnostics - Ver 1.8.6
-    // back_trace( 'NOTICE', 'chatbot_call_api()');
-    // back_trace( 'NOTICE', 'BEGIN $user_id: ' . $user_id);
-    // back_trace( 'NOTICE', 'BEGIN $page_id: ' . $page_id);
-    // back_trace( 'NOTICE', 'BEGIN $session_id: ' . $session_id);
-    // back_trace( 'NOTICE', 'BEGIN $thread_id: ' . $thread_id);
-    // back_trace( 'NOTICE', 'BEGIN $assistant_id: ' . $assistant_id);
+    // DIAG - Diagnostics - Ver 2.4.5
+    // back_trace("NOTICE", "Starting Anthropic API call");
+    // back_trace("NOTICE", "Message: " . $message);
+    // back_trace("NOTICE", "User ID: " . $user_id);
+    // back_trace("NOTICE", "Page ID: " . $page_id);
+    // back_trace("NOTICE", "Session ID: " . $session_id);
+    // back_trace("NOTICE", "Assistant ID: " . $assistant_id);
+    // back_trace("NOTICE", "Client Message ID: " . $client_message_id);
+
+    // Use client_message_id if provided, otherwise generate a unique message UUID for idempotency
+    $message_uuid = $client_message_id ? $client_message_id : wp_generate_uuid4();
+
+    // Lock the conversation BEFORE thread resolution to prevent empty-thread vs real-thread lock split
+    $conv_lock = 'chatgpt_conv_lock_' . wp_hash($assistant_id . '|' . $user_id . '|' . $page_id . '|' . $session_id);
+    $lock_timeout = 60; // 60 seconds timeout
+
+    // Check for duplicate message UUID in conversation log
+    $duplicate_key = 'chatgpt_message_uuid_' . $message_uuid;
+    if (get_transient($duplicate_key)) {
+        return "Error: Duplicate request detected. Please try again.";
+    }
+
+    // Lock check removed - main send function handles locking
+    set_transient($duplicate_key, true, 120); // 2 minutes to prevent duplicates - Ver 2.3.7
 
     // Anthropic.com API Documentation
     // https://docs.anthropic.com/en/api/messages
 
-    // The current Anthropic API URL endpoint for claude-3-5-sonnet-latest
     // $api_url = 'https://api.anthropic.com/v1/messages';
     $api_url = get_chat_completions_api_url();
 
-    // Select the Anthropic Model
-    // https://docs.anthropic.com/en/docs/about-claude/models
-    // 
-    // Claude 3.5 Sonnet - claude-3-5-sonnet-20241022 or claude-3-5-sonnet-latest
-    // Claude 3 Opus - claude-3-opus-20240229 or claude-3-opus-latest
-    // Claude 3 Sonnet - claude-3-sonnet-20240229
-    // Claude 3 Haiku - claude-3-haiku-20240307
-    //
-
-    // Get the saved model from the settings or default to "claude-3-5-sonnet-latest"
-    $model = esc_attr(get_option('chatbot_anthropic_model_choice', 'claude-3-5-sonnet-latest'));
-    // FIXME - THIS SHOULD BE USING THE $kchat_settings['model'] - Ver 2.2.1
-    // $model = $kchat_settings['model'];
+    // https://platform.claude.com/docs/en/about-claude/models/overview
+    // Get the saved model from the settings or default to the current Sonnet id.
+    if (!isset($kchat_settings['model']) || !is_string($kchat_settings['model']) || '' === $kchat_settings['model']) { 
+        $model = esc_attr(get_option('chatbot_anthropic_model_choice', chatbot_anthropic_default_model()));
+    } else {
+        $model = $kchat_settings['model'];
+    }
+    $model = chatbot_anthropic_resolve_model($model);
+    if ( ! is_array( $kchat_settings ) ) {
+        $kchat_settings = array();
+    }
+    $kchat_settings['model'] = $model;
  
-    // Max tokens
-    $max_tokens = intval(esc_attr(get_option('chatbot_anthropic_max_tokens_setting', '1024')));
+    // Max tokens. Models that keep thinking on need room for thinking and the reply.
+    $max_tokens = chatbot_anthropic_output_token_cap(
+        $model,
+        intval(esc_attr(get_option('chatbot_anthropic_max_tokens_setting', '1000')))
+    );
 
-    // Conversation Context - Ver 1.6.1
-    $context = esc_attr(get_option('chatbot_chatgpt_conversation_context', 'You are a versatile, friendly, and helpful assistant designed to support me in a variety of tasks that responds in Markdown.'));
- 
-    // Context History - Ver 1.6.1
-    $chatgpt_last_response = concatenateHistory('chatbot_chatgpt_context_history');
-    // DIAG Diagnostics - Ver 1.6.1
-    // back_trace( 'NOTICE', '$chatgpt_last_response: ' . $chatgpt_last_response);
+    // Build conversation context using standardized function - Ver 2.3.9+
+    // This function handles conversation history building, message cleaning, and conversation continuity
+    $conversation_context = chatbot_chatgpt_build_conversation_context('standard', 10, $session_id);
     
-    // IDEA Strip any href links and text from the $chatgpt_last_response
-    $chatgpt_last_response = preg_replace('/\[URL:.*?\]/', '', $chatgpt_last_response);
-
-    // IDEA Strip any $learningMessages from the $chatgpt_last_response
-    if (get_locale() !== "en_US") {
-        $localized_learningMessages = get_localized_learningMessages(get_locale(), $learningMessages);
-    } else {
-        $localized_learningMessages = $learningMessages;
-    }
-    $chatgpt_last_response = str_replace($localized_learningMessages, '', $chatgpt_last_response);
-
-    // IDEA Strip any $errorResponses from the $chatgpt_last_response
-    if (get_locale() !== "en_US") {
-        $localized_errorResponses = get_localized_errorResponses(get_locale(), $errorResponses);
-    } else {
-        $localized_errorResponses = $errorResponses;
-    }
-    $chatgpt_last_response = str_replace($localized_errorResponses, '', $chatgpt_last_response);
+    // Conversation Context - Ver 1.6.1
+    // Base context for system instructions
+    $base_context = esc_attr(get_option('chatbot_chatgpt_conversation_context', 'You are a versatile, friendly, and helpful assistant designed to support me in a variety of tasks that responds in Markdown.'));
     
     // Knowledge Navigator keyword append for context
     $chatbot_chatgpt_kn_conversation_context = esc_attr(get_option('chatbot_chatgpt_kn_conversation_context', 'Yes'));
+
+    // Build a summary of conversation history for system message (backward compatibility)
+    // Extract text content from structured messages to create a summary string
+    $chatgpt_last_response = '';
+    if (!empty($conversation_context['messages'])) {
+        $message_texts = [];
+        foreach ($conversation_context['messages'] as $msg) {
+            if (isset($msg['content'])) {
+                $message_texts[] = $msg['content'];
+            }
+        }
+        if (!empty($message_texts)) {
+            $chatgpt_last_response = implode(' ', $message_texts);
+        }
+    }
 
     $sys_message = 'We previously have been talking about the following things: ';
 
@@ -98,35 +112,53 @@ function chatbot_call_anthropic_api($api_key, $message) {
 
     if ($use_enhanced_content_search == 'Yes') {
 
-        $search_results = ' When answering the prompt, please consider the following information: ' . chatbot_chatgpt_content_search($message);
+        $search_results = chatbot_chatgpt_content_search($message);
         If ( !empty ($search_results) ) {
-            // Append the transformer context to the prompt
-            $context = $search_results;
+            // Extract relevant content from search results array
+            $content_texts = [];
+            foreach ($search_results['results'] as $result) {
+                if (!empty($result['excerpt'])) {
+                    $content_texts[] = $result['excerpt'];
+                }
+            }
+            // Join the content texts and append to context
+            if (!empty($content_texts)) {
+                $base_context = ' When answering the prompt, please consider the following information: ' . implode(' ', $content_texts) . ' ' . $base_context;
+            }
         }
-        // DIAG Diagnostics - Ver 2.2.4 - 2025-02-04
-        // back_trace( 'NOTICE', '$context: ' . $context);
 
     } else {
 
         // Original Context Instructions - No Enhanced Context
-        $context = $sys_message . ' ' . $chatgpt_last_response . ' ' . $context . ' ' . $chatbot_chatgpt_kn_conversation_context;
+        $base_context = $sys_message . ' ' . $chatgpt_last_response . ' ' . $base_context . ' ' . $chatbot_chatgpt_kn_conversation_context;
 
     }
 
-    // Conversation Continuity - Ver 2.1.8
-    $chatbot_chatgpt_conversation_continuation = esc_attr(get_option('chatbot_chatgpt_conversation_continuation', 'Off'));
-
-    // DIAG Diagnostics - Ver 2.1.8
-    // back_trace( 'NOTICE', '$session_id: ' . $session_id);
-    // back_trace( 'NOTICE', '$chatbot_chatgpt_conversation_continuation: ' . $chatbot_chatgpt_conversation_continuation);
-
-    if ($chatbot_chatgpt_conversation_continuation == 'On') {
-        $conversation_history = chatbot_chatgpt_get_converation_history($session_id);
-        $context = $conversation_history . ' ' . $context;
+    // Add session history to base context if available (from conversation continuity)
+    if (!empty($conversation_context['session_history'])) {
+        // Session history is a concatenated string, so we'll add it to base context
+        $base_context = $conversation_context['session_history'] . ' ' . $base_context;
     }
 
-    // DIAG Diagnostics - Ver 2.1.8
-    // back_trace( 'NOTICE', '$context: ' . $context);
+    // Final system context
+    $context = $base_context;
+
+    // Check the length of the context and truncate if necessary - Ver 2.2.6
+    $context_length = intval(strlen($context) / 4); // Assuming 1 token ≈ 4 characters
+    // FIXME - Define max context length (adjust based on model requirements)
+    $max_context_length = 100000; // Estimate at 65536 characters ≈ 16384 tokens
+    if ($context_length > $max_context_length) {
+        // Truncate to the max length
+        $truncated_context = substr($context, 0, $max_context_length);
+        // Ensure truncation happens at the last complete word
+        $truncated_context = preg_replace('/\s+[^\s]*$/', '', $truncated_context);
+        // Fallback if regex fails (e.g., no spaces in the string)
+        if (empty($truncated_context)) {
+            $truncated_context = substr($context, 0, $max_context_length);
+        }
+        $context = $truncated_context;
+    } else {
+    }
 
     // Build the Anthropic API request body
 
@@ -138,33 +170,51 @@ function chatbot_call_anthropic_api($api_key, $message) {
     );
 
     // https://docs.anthropic.com/en/docs/about-claude/models#model-names
-    // 8192 output tokens is in beta and requires the header anthropic-beta: max-tokens-3-5-sonnet-2024-07-15. If the header is not specified, the limit is 4096 tokens.
+    // 8192 output tokens is in beta and requires the header anthropic-beta: max-tokens-3-5-sonnet-2024-07-15. If the header is not specified, the limit is 10000 tokens.
 
-    // Define the request body
-    $body = json_encode(array(
+    // Conversation Context - Ver 1.6.1
+    $additional_instructions = esc_attr(get_option('chatbot_anthropic_conversation_context', 'You are a versatile, friendly, and helpful assistant designed to support me in a variety of tasks that responds in Markdown.'));
+
+    // Build system message combining additional instructions and context - Ver 2.3.9+
+    $system_message = $additional_instructions;
+    if (!empty($context)) {
+        $system_message = $context . ' ' . $additional_instructions;
+    }
+
+    // Build messages array with conversation history and current user message - Ver 2.3.9+
+    $messages = array();
+    
+    // Add conversation history messages (structured format for better context)
+    if (!empty($conversation_context['messages'])) {
+        $messages = $conversation_context['messages'];
+    }
+    
+    // Add current user message
+    $messages[] = array(
+        'role' => 'user',
+        'content' => $message
+    );
+    $messages = chatbot_anthropic_normalize_messages($messages);
+
+    // Define the request body - Ver 2.3.9+
+    // Use Anthropic's native 'system' parameter and structured 'messages' array.
+    // max_tokens covers thinking and text, so up-front thinking is turned off for models that support it.
+    $body = array(
         'model' => $model,
         'max_tokens' => $max_tokens,
-        'system' => $context, // Top-level parameter for system message
-        'messages' => array(
-            array(
-                'role' => 'user',
-                'content' => $message, // User input
-            ),
-        ),
-    ));
+        'system' => $system_message, // Top-level parameter for system message
+        'messages' => $messages,
+    );
+    $thinking = chatbot_anthropic_thinking_config($model);
+    if (is_array($thinking)) {
+        $body['thinking'] = $thinking;
+    }
+    $body = json_encode($body);
 
     $timeout = esc_attr(get_option('chatbot_anthropic_timeout_setting', 240 ));
 
     // Context History - Ver 1.6.1
     addEntry('chatbot_chatgpt_context_history', $message);
-
-    // Convert the body array to JSON
-    $body_json = json_encode($body);
-
-    // DIAG Diagnostics - Ver 1.6.1
-    // back_trace( 'NOTICE', '$storedc: ' . $chatbot_chatgpt_kn_conversation_context);
-    // back_trace( 'NOTICE', '$context: ' . $context);
-    // back_trace( 'NOTICE', '$message: ' . $message);  
 
     // API Call
     $response = wp_remote_post($api_url, array(
@@ -176,8 +226,8 @@ function chatbot_call_anthropic_api($api_key, $message) {
     // Handle WP Error
     if (is_wp_error($response)) {
 
-        // DIAG - Diagnostics
-        prod_trace( 'ERROR', 'Error: ' . $response->get_error_message());
+        // Clear locks on error
+        // Lock clearing removed - main send function handles locking
         return isset($errorResponses['api_error']) ? $errorResponses['api_error'] : 'An API error occurred.';
 
     }
@@ -192,14 +242,13 @@ function chatbot_call_anthropic_api($api_key, $message) {
         $error_type = $response_body['error']['type'] ?? 'Unknown Error Type';
         $error_message = $response_body['error']['message'] ?? 'No additional information.';
 
-        // DIAG - Diagnostics
-        prod_trace( 'ERROR', 'Error: Type: Type: ' . $error_type . ' Message: ' . $error_message);
-        return isset($errorResponses['api_error']) ? $errorResponses['api_error'] : 'An error occurred.';
+        // Clear locks on error
+        // Lock clearing removed - main send function handles locking
+        $error_type = sanitize_text_field( (string) $error_type );
+        $error_message = sanitize_text_field( (string) $error_message );
+        return 'API Error Type: ' . $error_type . ' Message: ' . $error_message;
 
     }
-
-    // DIAG - Diagnostics - Ver 1.8.1
-    // back_trace( 'NOTICE', '$response_body: ' . print_r($response_body));
 
     // Get the user ID and page ID
     if (empty($user_id)) {
@@ -214,58 +263,45 @@ function chatbot_call_anthropic_api($api_key, $message) {
         }
     }
 
-    // DIAG - Diagnostics - Ver 1.8.6
-    // back_trace( 'NOTICE', 'AFTER $user_id: ' . $user_id);
-    // back_trace( 'NOTICE', 'AFTER $page_id: ' . $page_id);
-    // back_trace( 'NOTICE', 'AFTER $session_id: ' . $session_id);
-    // back_trace( 'NOTICE', 'AFTER $thread_id: ' . $thread_id);
-    // back_trace( 'NOTICE', 'AFTER $assistant_id: ' . $assistant_id);   
-
-    // DIAG - Diagnostics - Ver 1.8.1
-    // FIXME - ADD THE USAGE TO CONVERSATION TRACKER
-    // back_trace( 'NOTICE', 'Usage - Prompt Tokens: ' . $response_body["usage"]["prompt_tokens"]);
-    // back_trace( 'NOTICE', 'Usage - Completion Tokens: ' . $response_body["usage"]["completion_tokens"]);
-    // back_trace( 'NOTICE', 'Usage - Total Tokens: ' . $response_body["usage"]["total_tokens"]);
-
     // Add the usage to the conversation tracker
-
-    // back_trace( 'NOTICE', '$response_body: ' . print_r($response_body, true));
-
     // Extract input and output tokens
     $input_tokens = $response_body['usage']['input_tokens'] ?? 0;
     $output_tokens = $response_body['usage']['output_tokens'] ?? 0;
     $total_tokens = $input_tokens + $output_tokens;
 
     if ($response['response']['code'] == 200) {
-
-        if ($input_tokens > 0) {
-            append_message_to_conversation_log($session_id, $user_id, $page_id, 'Prompt Tokens', null, null, $input_tokens);
-        }
-
-        if ($output_tokens > 0) {
-            append_message_to_conversation_log($session_id, $user_id, $page_id, 'Completion Tokens', null, null, $output_tokens);
-        }
-
-        if ($total_tokens > 0) {
-            append_message_to_conversation_log($session_id, $user_id, $page_id, 'Total Tokens', null, null, $total_tokens);
-        }
-
+        append_message_to_conversation_log($session_id, $user_id, $page_id, 'Prompt Tokens', null, null, null, $input_tokens);
+        append_message_to_conversation_log($session_id, $user_id, $page_id, 'Completion Tokens', null, null, null, $output_tokens);
+        append_message_to_conversation_log($session_id, $user_id, $page_id, 'Total Tokens', null, null, null, $total_tokens);
     }
 
-    if (isset($response_body['content'][0]['text']) && !empty($response_body['content'][0]['text'])) {
-
-        $response_text = $response_body['content'][0]['text'];
-        addEntry('chatbot_chatgpt_context_history', $response_text);
-        return $response_text;
-
+    // Current models can return thinking blocks before the reply. Read text blocks by type.
+    // A reply that reaches max_tokens is still the reply, so that text is returned.
+    $reply = chatbot_anthropic_response_text($response_body);
+    if ('' !== $reply) {
+        // Handle the response from the chat engine
+        // Context History - Ver 1.6.1
+        addEntry('chatbot_chatgpt_context_history', $reply);
+        // Clear locks on success
+        // Lock clearing removed - main send function handles locking
+        return $reply;
     } else {
-
-        prod_trace( 'WARNING', 'No valid response text found in API response.');
-
-        $localized_errorResponses = (get_locale() !== "en_US") 
-            ? get_localized_errorResponses(get_locale(), $errorResponses) 
-            : $errorResponses;
-
+        $stop_reason = (is_array($response_body) && isset($response_body['stop_reason']) && is_string($response_body['stop_reason'])) ? sanitize_text_field($response_body['stop_reason']) : '';
+        $logged_model = chatbot_anthropic_model_id_is_valid($model) ? $model : 'unknown';
+        prod_trace('ERROR', 'No valid Anthropic text block. model=' . $logged_model . ' max_tokens=' . intval($max_tokens) . ('' !== $stop_reason ? ' stop_reason=' . $stop_reason : ''));
+        $limit_message = chatbot_anthropic_empty_reply_message($model, $stop_reason);
+        if ('' !== $limit_message) {
+            return $limit_message;
+        }
+        // FIXME - Decide what to return here - it's an error
+        if (get_locale() !== "en_US") {
+            $localized_errorResponses = get_localized_errorResponses(get_locale(), $errorResponses);
+        } else {
+            $localized_errorResponses = $errorResponses;
+        }
+        // Clear locks on error
+        // Lock clearing removed - main send function handles locking
+        // Return a random error message
         return $localized_errorResponses[array_rand($localized_errorResponses)];
     }
     

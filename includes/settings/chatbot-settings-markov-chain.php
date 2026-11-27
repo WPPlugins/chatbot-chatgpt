@@ -32,7 +32,7 @@ function chatbot_markov_chain_model_settings_section_callback($args) {
 
 function chatbot_markov_chain_api_model_general_section_callback($args){
     ?>
-    <p>Configure the settings for the plugin when using Markov Chain models.  Depending on the Markov Chain model you choose, the maximum tokens may be as high as 4000.  The default is 500.</p>
+    <p>Configure the settings for the plugin when using Markov Chain models.  Depending on the Markov Chain model you choose, the maximum tokens may be as high as 10000.  The default is 500.</p>
     <?php
 }
 
@@ -72,9 +72,6 @@ function chatbot_markov_chain_build_schedule_callback($args) {
         <?php endforeach; ?>
     </select>
     <?php
-    
-    // DIAG - Diagnostics - Ver 2.1.6
-    // back_trace( 'NOTICE', 'chatbot_markov_chain_build_schedule: ' . $chatbot_markov_chain_build_schedule );
     
 }
 
@@ -134,14 +131,14 @@ function chatbot_markov_chain_model_choice_callback($args) {
 // Max Tokens choice - Ver 2.1.9
 function chatbot_markov_chain_max_tokens_setting_callback($args) {
 
-    // Get the saved chatbot_markov_chain_max_tokens or default to 500
-    $max_tokens = esc_attr(get_option('chatbot_markov_chain_max_tokens', '500'));
+    // Get the saved chatbot_markov_chain_max_tokens or default to 1000
+    $max_tokens = esc_attr(get_option('chatbot_markov_chain_max_tokens', '1000'));
 
-    // Allow for a range of tokens between 100 and 4096 in 100-step increments - Ver 2.0.4
+    // Allow for a range of tokens between 100 and 10000 in 100-step increments - Ver 2.0.4
     ?>
     <select id="chatbot_markov_chain_max_tokens" name="chatbot_markov_chain_max_tokens">
         <?php
-        for ($i=100; $i<=4000; $i+=100) {
+        for ($i=100; $i<=10000; $i+=100) {
             echo '<option value="' . esc_attr($i) . '" ' . selected($max_tokens, (string)$i, false) . '>' . esc_html($i) . '</option>';
         }
         ?>
@@ -167,10 +164,10 @@ function chatbot_markov_chain_status_section_callback($args) {
     ?>
         <div class="wrap">
             <div style="background-color: white; border: 1px solid #ccc; padding: 10px; margin: 10px; display: inline-block;">
-                <p><b>Scheduled to Run: </b><?php echo $chatbot_markov_chain_current_build_schedule; ?></p>
+                <p><b>Scheduled to Run: </b><?php echo esc_html( $chatbot_markov_chain_current_build_schedule ); ?></p>
                 <p><b>Status of Last Run: </b><?php echo esc_attr(get_option('chatbot_markov_chain_last_updated', 'Please select a Build Schedule below.')); ?></p>
-                <p><b>Row Count: </b><?php echo $chatbot_markov_chain_row_count; ?></p>
-                <p><b>Table Size: </b><?php echo $chatbot_markov_chain_table_size_mb; ?> MB</p>
+                <p><b>Row Count: </b><?php echo esc_html( $chatbot_markov_chain_row_count ); ?></p>
+                <p><b>Table Size: </b><?php echo esc_html( $chatbot_markov_chain_table_size_mb ); ?> MB</p>
             </div>
             <p>Refresh this page to determine the progress and status of Markov Chain build process!</p>
         </div>
@@ -249,15 +246,78 @@ function chatbot_markov_chain_api_settings_init() {
     );
 
     // Markov Chain Options - Ver 2.1.6
-    register_setting('chatbot_markov_chain_api_model', 'chatbot_markov_chain_api_enabled'); // Ver 2.1.6
-    register_setting('chatbot_markov_chain_api_model', 'chatbot_markov_chain_model_choice'); // Ver 2.1.8
-    register_setting('chatbot_markov_chain_api_model', 'chatbot_markov_chain_max_tokens'); // Ver 2.1.9
-    register_setting('chatbot_markov_chain_api_model', 'chatbot_markov_chain_build_schedule'); // Ver 2.1.6
-    register_setting('chatbot_markov_chain_api_model', 'chatbot_markov_chain_length'); // Ver 2.1.6
-    register_setting('chatbot_markov_chain_api_model', 'chatbot_markov_chain_next_phrase_length'); // Ver 2.1.6
-    register_setting('chatbot_markov_chain_api_model', 'chatbot_markov_chain_max_sentences'); // Ver 2.2.0
-    register_setting('chatbot_markov_chain_api_model', 'chatbot_markov_chain_off_topic_max'); // Ver 2.2.0
-    register_setting('chatbot_markov_chain_api_model', 'chatbot_markov_chain_force_rebuild'); // Ver 2.2.0
+    register_setting(
+        'chatbot_markov_chain_api_model',
+        'chatbot_markov_chain_api_enabled',
+        array(
+            'type'              => 'string',
+            'sanitize_callback' => 'sanitize_text_field',
+        )
+    );
+    register_setting(
+        'chatbot_markov_chain_api_model',
+        'chatbot_markov_chain_model_choice',
+        array(
+            'type'              => 'string',
+            'sanitize_callback' => 'sanitize_text_field',
+        )
+    );
+    register_setting(
+        'chatbot_markov_chain_api_model',
+        'chatbot_markov_chain_max_tokens',
+        array(
+            'type'              => 'integer',
+            'sanitize_callback' => 'absint',
+        )
+    );
+    register_setting(
+        'chatbot_markov_chain_api_model',
+        'chatbot_markov_chain_build_schedule',
+        array(
+            'type'              => 'string',
+            'sanitize_callback' => 'sanitize_text_field',
+        )
+    );
+    register_setting(
+        'chatbot_markov_chain_api_model',
+        'chatbot_markov_chain_length',
+        array(
+            'type'              => 'integer',
+            'sanitize_callback' => 'absint',
+        )
+    );
+    register_setting(
+        'chatbot_markov_chain_api_model',
+        'chatbot_markov_chain_next_phrase_length',
+        array(
+            'type'              => 'integer',
+            'sanitize_callback' => 'absint',
+        )
+    );
+    register_setting(
+        'chatbot_markov_chain_api_model',
+        'chatbot_markov_chain_max_sentences',
+        array(
+            'type'              => 'integer',
+            'sanitize_callback' => 'absint',
+        )
+    );
+    register_setting(
+        'chatbot_markov_chain_api_model',
+        'chatbot_markov_chain_off_topic_max',
+        array(
+            'type'              => 'integer',
+            'sanitize_callback' => 'absint',
+        )
+    );
+    register_setting(
+        'chatbot_markov_chain_api_model',
+        'chatbot_markov_chain_force_rebuild',
+        array(
+            'type'              => 'string',
+            'sanitize_callback' => 'sanitize_text_field',
+        )
+    );
 
     add_settings_section(
         'chatbot_markov_chain_api_model_general_section',

@@ -16,9 +16,6 @@ if ( ! defined( 'WPINC' ) ) {
 // Handle long-running scripts with a scheduled event function - Ver 1.6.1
 function chatbot_markov_chain_scheduler() {
 
-    // DIAG - Diagnostics - Ver 2.1.6
-    // back_trace( 'NOTICE', 'chatbot_markov_chain_scheduler - START');
-
     // FIXME - Force a full rebuild if necessary
     // update_option('chatbot_markov_chain_force_rebuild', 'Yes');
     // prod_trace( 'NOTICE', 'FIXME - chatbot_markov_chain_force_rebuild: Yes');
@@ -40,23 +37,16 @@ function chatbot_markov_chain_scheduler() {
     // Reset the results message
     update_option('chatbot_markov_chain_build_results', '');
 
-    // Run the Markov Chain building and saving process
+    // Run the Markov Chain building and saving process.
+    // Readiness is the beta engine stamp, not this status option. A multi-batch
+    // run stays in process until the training function commits a clean model.
     chatbot_markov_chain_scan();
-
-    // Update the status as 'Completed'
-    update_option('chatbot_markov_chain_build_status', 'Completed');
-
-    // DIAG - Diagnostics - Ver 2.1.6
-    // back_trace( 'NOTICE', 'chatbot_markov_chain_scheduler - END');
 
 }
 add_action('chatbot_markov_chain_scheduler_hook', 'chatbot_markov_chain_scheduler');
 
 // Check if the Markov Chain needs to be built or updated
 function chatbot_markov_chain_scan() {
-
-    // DIAG - Diagnostics - Ver 2.1.6
-    // back_trace( 'NOTICE', 'chatbot_markov_chain_scan - Start');
 
     // Get the current schedule setting
     $run_scanner = esc_attr(get_option('chatbot_markov_chain_build_schedule', 'No'));
@@ -74,21 +64,13 @@ function chatbot_markov_chain_scan() {
     // Run the Markov Chain building and saving process
     runMarkovChatbotAndSaveChain();
 
-    // DIAG - Diagnostics - Ver 2.1.6
-    // back_trace( 'NOTICE', 'chatbot_markov_chain_scan - End');
-
 }
 add_action('chatbot_markov_chain_scan_hook', 'chatbot_markov_chain_scan');
 
 // Markov Chain Build Schedule handler
 function chatbot_markov_chain_build_results_callback($run_scanner) {
 
-    // DIAG - Diagnostics - Ver 2.1.6
-    // back_trace( 'NOTICE', 'chatbot_markov_chain_build_results_callback');
-    // back_trace( 'NOTICE', '$run_scanner: ' . $run_scanner);
-    // back_trace( 'NOTICE', 'chatbot_markov_chain_build_schedule: ' . esc_attr(get_option('chatbot_markov_chain_build_schedule')));
-
-    // update_option('chatbot_markov_chain_last_updated', date('Y-m-d H:i:s')); // REMOVED - Ver 2.2.0 - 2924-11-27
+    // update_option('chatbot_markov_chain_last_updated', current_time('mysql')); // REMOVED - Ver 2.2.0 - 2924-11-27
 
     if (!isset($run_scanner)) {
         $run_scanner = 'No';
@@ -151,9 +133,16 @@ function chatbot_markov_chain_build_results_callback($run_scanner) {
 // Register a custom weekly interval if not already defined
 add_filter('cron_schedules', 'chatbot_chatgpt_add_weekly_schedule');
 function chatbot_chatgpt_add_weekly_schedule($schedules) {
+    // Defer translation until after_setup_theme — cron_schedules can run during early Freemius init.
+    $display = (
+        did_action( 'after_setup_theme' )
+        || doing_action( 'after_setup_theme' )
+    )
+        ? __( 'Once Weekly', 'chatbot-chatgpt' )
+        : 'Once Weekly';
     $schedules['weekly'] = array(
         'interval' => 604800, // 1 week in seconds
-        'display' => __('Once Weekly')
+        'display'  => $display,
     );
     return $schedules;
 }

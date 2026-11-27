@@ -159,4 +159,6 @@ $chatbot_chatgpt_fixed_literal_messages = [
     "Conversación borrada. Por favor, espera mientras se recarga la página.",                           // [16]
     "Conversación borrada.",                                                                            // [17]
     "Conversación no borrada.",                                                                         // [18]
+    "El sistema está ocupado procesando solicitudes. Por favor, inténtalo de nuevo más tarde.",         // [19]
+    "Mensaje en cola. Procesando...",                                                                   // [20]
 ];

@@ -14,7 +14,7 @@ if ( ! defined( 'WPINC' ) ) {
 }
 
 // Call the DeepSeek API
-function chatbot_call_deepseek_api($api_key, $message) {
+function chatbot_call_deepseek_api($api_key, $message, $user_id = null, $page_id = null, $session_id = null, $assistant_id = null, $client_message_id = null) {
 
     global $session_id;
     global $user_id;
@@ -29,15 +29,30 @@ function chatbot_call_deepseek_api($api_key, $message) {
     
     global $errorResponses;
 
-    // DIAG - Diagnostics - Ver 2.2.2
-    // back_trace( 'NOTICE', 'chatbot_call_deepseek_api - start');
-    // back_trace( 'NOTICE', 'chatbot_call_deepseek_api - $api_key: ' . $api_key);
-    // back_trace( 'NOTICE', 'chatbot_call_deepseek_api - $message: ' . $message);
-    // back_trace( 'NOTICE', 'BEGIN $user_id: ' . $user_id);
-    // back_trace( 'NOTICE', 'BEGIN $page_id: ' . $page_id);
-    // back_trace( 'NOTICE', 'BEGIN $session_id: ' . $session_id);
-    // back_trace( 'NOTICE', 'BEGIN $thread_id: ' . $thread_id);
-    // back_trace( 'NOTICE', 'BEGIN $assistant_id: ' . $assistant_id);
+    // DIAG - Diagnostics - Ver 2.4.5
+    // back_trace("NOTICE", "Starting DeepSeek API call");
+    // back_trace("NOTICE", "Message: " . $message);
+    // back_trace("NOTICE", "User ID: " . $user_id);
+    // back_trace("NOTICE", "Page ID: " . $page_id);
+    // back_trace("NOTICE", "Session ID: " . $session_id);
+    // back_trace("NOTICE", "Assistant ID: " . $assistant_id);
+    // back_trace("NOTICE", "Client Message ID: " . $client_message_id);
+
+    // Use client_message_id if provided, otherwise generate a unique message UUID for idempotency
+    $message_uuid = $client_message_id ? $client_message_id : wp_generate_uuid4();
+
+    // Lock the conversation BEFORE thread resolution to prevent empty-thread vs real-thread lock split
+    $conv_lock = 'chatgpt_conv_lock_' . wp_hash($assistant_id . '|' . $user_id . '|' . $page_id . '|' . $session_id);
+    $lock_timeout = 60; // 60 seconds timeout
+
+    // Check for duplicate message UUID in conversation log
+    $duplicate_key = 'chatgpt_message_uuid_' . $message_uuid;
+    if (get_transient($duplicate_key)) {
+        return "Error: Duplicate request detected. Please try again.";
+    }
+
+    // Lock check removed - main send function handles locking
+    set_transient($duplicate_key, true, 120); // 2 minutes to prevent duplicates - Ver 2.3.7
 
     // DeepSeek.com API Documentation
     // https://api.deepseek.com/chat/completions
@@ -45,9 +60,6 @@ function chatbot_call_deepseek_api($api_key, $message) {
     // The current DeepSeek API URL endpoint for deepseek-chat
     // $api_url = 'https://api.deepseek.com/chat/completions';
     $api_url = get_chat_completions_api_url();
-
-    // DIAG - Diagnostics - Ver 2.2.2
-    // back_trace( 'NOTICE', '$api_url: ' . $api_url);
 
     // Select the DeepSeek Model
     // https://api-docs.deepseek.com/quick_start/pricing
@@ -61,38 +73,33 @@ function chatbot_call_deepseek_api($api_key, $message) {
     // $model = $kchat_settings['model'];
  
     // Max tokens
-    $max_tokens = intval(esc_attr(get_option('chatbot_deepseek_max_tokens_setting', '1024')));
+    $max_tokens = intval(esc_attr(get_option('chatbot_deepseek_max_tokens_setting', '100')));
 
     // Conversation Context - Ver 1.6.1
-    $context = esc_attr(get_option('chatbot_chatgpt_conversation_context', 'You are a versatile, friendly, and helpful assistant designed to support me in a variety of tasks that responds in Markdown.'));
+    $context = esc_attr(get_option('chatbot_deepseek_conversation_context', 'You are a versatile, friendly, and helpful assistant designed to support me in a variety of tasks that responds in Markdown.'));
     $raw_context = $context;
  
-    // Context History - Ver 1.6.1
-    $chatgpt_last_response = concatenateHistory('chatbot_chatgpt_context_history');
-    // DIAG Diagnostics - Ver 1.6.1
-    // back_trace( 'NOTICE', '$chatgpt_last_response: ' . $chatgpt_last_response);
-    
-    // IDEA Strip any href links and text from the $chatgpt_last_response
-    $chatgpt_last_response = preg_replace('/\[URL:.*?\]/', '', $chatgpt_last_response);
-
-    // IDEA Strip any $learningMessages from the $chatgpt_last_response
-    if (get_locale() !== "en_US") {
-        $localized_learningMessages = get_localized_learningMessages(get_locale(), $learningMessages);
-    } else {
-        $localized_learningMessages = $learningMessages;
-    }
-    $chatgpt_last_response = str_replace($localized_learningMessages, '', $chatgpt_last_response);
-
-    // IDEA Strip any $errorResponses from the $chatgpt_last_response
-    if (get_locale() !== "en_US") {
-        $localized_errorResponses = get_localized_errorResponses(get_locale(), $errorResponses);
-    } else {
-        $localized_errorResponses = $errorResponses;
-    }
-    $chatgpt_last_response = str_replace($localized_errorResponses, '', $chatgpt_last_response);
+    // Build conversation context using standardized function - Ver 2.3.9+
+    // This function handles conversation history building, message cleaning, and conversation continuity
+    $conversation_context = chatbot_chatgpt_build_conversation_context('standard', 10, $session_id);
     
     // Knowledge Navigator keyword append for context
     $chatbot_chatgpt_kn_conversation_context = esc_attr(get_option('chatbot_chatgpt_kn_conversation_context', 'Yes'));
+
+    // Build a summary of conversation history for system message (backward compatibility)
+    // Extract text content from structured messages to create a summary string
+    $chatgpt_last_response = '';
+    if (!empty($conversation_context['messages'])) {
+        $message_texts = [];
+        foreach ($conversation_context['messages'] as $msg) {
+            if (isset($msg['content'])) {
+                $message_texts[] = $msg['content'];
+            }
+        }
+        if (!empty($message_texts)) {
+            $chatgpt_last_response = implode(' ', $message_texts);
+        }
+    }
 
     $sys_message = 'We previously have been talking about the following things: ';
 
@@ -101,13 +108,20 @@ function chatbot_call_deepseek_api($api_key, $message) {
 
     if ($use_enhanced_content_search == 'Yes') {
 
-        $search_results = ' When answering the prompt, please consider the following information: ' . chatbot_chatgpt_content_search($message);
+        $search_results = chatbot_chatgpt_content_search($message);
         If ( !empty ($search_results) ) {
-            // Append the transformer context to the prompt
-            $context = $search_results;
+            // Extract relevant content from search results array
+            $content_texts = [];
+            foreach ($search_results['results'] as $result) {
+                if (!empty($result['excerpt'])) {
+                    $content_texts[] = $result['excerpt'];
+                }
+            }
+            // Join the content texts and append to context
+            if (!empty($content_texts)) {
+                $context = ' When answering the prompt, please consider the following information: ' . implode(' ', $content_texts) . ' ' . $context;
+            }
         }
-        // DIAG Diagnostics - Ver 2.2.4 - 2025-02-04
-        // back_trace( 'NOTICE', '$context: ' . $context);
 
     } else {
 
@@ -116,16 +130,27 @@ function chatbot_call_deepseek_api($api_key, $message) {
 
     }
 
-    // Conversation Continuity - Ver 2.1.8
-    $chatbot_chatgpt_conversation_continuation = esc_attr(get_option('chatbot_chatgpt_conversation_continuation', 'Off'));
+    // Add session history to context if available (from conversation continuity)
+    if (!empty($conversation_context['session_history'])) {
+        // Session history is a concatenated string, so we'll add it to context
+        $context = $conversation_context['session_history'] . ' ' . $context;
+    }
 
-    // DIAG Diagnostics - Ver 2.1.8
-    // back_trace( 'NOTICE', '$session_id: ' . $session_id);
-    // back_trace( 'NOTICE', '$chatbot_chatgpt_conversation_continuation: ' . $chatbot_chatgpt_conversation_continuation);
-
-    if ($chatbot_chatgpt_conversation_continuation == 'On') {
-        $conversation_history = chatbot_chatgpt_get_converation_history($session_id);
-        $context = $conversation_history . ' ' . $context;
+    // Check the length of the context and truncate if necessary - Ver 2.2.6
+    $context_length = intval(strlen($context) / 4); // Assuming 1 token ≈ 4 characters
+    // FIXME - Define max context length (adjust based on model requirements)
+    $max_context_length = 65536; // Example: 65536 characters ≈ 16384 tokens
+    if ($context_length > $max_context_length) {
+        // Truncate to the max length
+        $truncated_context = substr($context, 0, $max_context_length);
+        // Ensure truncation happens at the last complete word
+        $truncated_context = preg_replace('/\s+[^\s]*$/', '', $truncated_context);
+        // Fallback if regex fails (e.g., no spaces in the string)
+        if (empty($truncated_context)) {
+            $truncated_context = substr($context, 0, $max_context_length);
+        }
+        $context = $truncated_context;
+    } else {
     }
 
     // FIXME - Set $context to null - Ver 2.2.2 - 2025-01-16
@@ -139,20 +164,24 @@ function chatbot_call_deepseek_api($api_key, $message) {
         'Authorization' => 'Bearer ' . $api_key
     );
 
+    // Build messages array with system message, conversation history, and current user message - Ver 2.3.9+
+    $messages = array(
+        array('role' => 'system', 'content' => $context)
+    );
+    
+    // Add conversation history messages (structured format for better context) - Ver 2.3.9+
+    if (!empty($conversation_context['messages'])) {
+        $messages = array_merge($messages, $conversation_context['messages']);
+    }
+    
+    // Add current user message
+    $messages[] = array('role' => 'user', 'content' => $message);
+    
     // Define the request body
     $body = json_encode(array(
         'model' => $model,
         'max_tokens' => $max_tokens,
-        'messages' => array(
-            array(
-                'role' => 'system',
-                'content' => $context, // System input
-            ),
-            array(
-                'role' => 'user',
-                'content' => $message, // User input
-            ),
-        ),
+        'messages' => $messages,
         'stream' => false,
     ));
 
@@ -160,17 +189,6 @@ function chatbot_call_deepseek_api($api_key, $message) {
 
     // Context History - Ver 1.6.1
     addEntry('chatbot_chatgpt_context_history', $message);
-
-    // DIAG - Diagnostics - Ver 2.2.2
-    // back_trace( 'NOTICE', '$body: ' . $body);
-
-    // Convert the body array to JSON
-    $body_json = json_encode($body);
-
-    // DIAG Diagnostics - Ver 1.6.1
-    // back_trace( 'NOTICE', '$storedc: ' . $chatbot_chatgpt_kn_conversation_context);
-    // back_trace( 'NOTICE', '$context: ' . $context);
-    // back_trace( 'NOTICE', '$message: ' . $message);  
 
     // API Call
     $response = wp_remote_post($api_url, array(
@@ -182,8 +200,10 @@ function chatbot_call_deepseek_api($api_key, $message) {
     // Handle WP Error
     if (is_wp_error($response)) {
     
-        // DIAG - Diagnostics
+        // DIAG - Diagnostics - Ver 2.4.5
         prod_trace( 'ERROR', 'Error: ' . $response->get_error_message());
+        // Clear locks on error
+        // Lock clearing removed - main send function handles locking
         return isset($errorResponses['api_error']) ? $errorResponses['api_error'] : 'An API error occurred.';
     
     }
@@ -198,14 +218,13 @@ function chatbot_call_deepseek_api($api_key, $message) {
         $error_type = $response_body->error->type ?? 'Unknown Error Type';
         $error_message = $response_body->error->message ?? 'No additional information.';
     
-        // DIAG - Diagnostics
+        // DIAG - Diagnostics - Ver 2.4.5
         prod_trace( 'ERROR', 'Error: Type: ' . $error_type . ' Message: ' . $error_message);
+        // Clear locks on error
+        // Lock clearing removed - main send function handles locking
         return isset($errorResponses['api_error']) ? $errorResponses['api_error'] : 'An error occurred.';
     
     }
-
-    // DIAG - Diagnostics - Ver 1.8.1
-    // back_trace( 'NOTICE', '$response_body: ' . print_r($response_body, true));
 
     // Get the user ID and page ID
     if (empty($user_id)) {
@@ -220,39 +239,23 @@ function chatbot_call_deepseek_api($api_key, $message) {
         }
     }
 
-    // DIAG - Diagnostics - Ver 2.2.2
-    // back_trace( 'NOTICE', 'AFTER $user_id: ' . $user_id);
-    // back_trace( 'NOTICE', 'AFTER $page_id: ' . $page_id);
-    // back_trace( 'NOTICE', 'AFTER $session_id: ' . $session_id);
-    // back_trace( 'NOTICE', 'AFTER $thread_id: ' . $thread_id);
-    // back_trace( 'NOTICE', 'AFTER $assistant_id: ' . $assistant_id);   
-
-    // DIAG - Diagnostics - Ver 1.8.1
-    // FIXME - ADD THE USAGE TO CONVERSATION TRACKER
-    // back_trace( 'NOTICE', 'Usage - Prompt Tokens: ' . $response_body["usage"]["prompt_tokens"]);
-    // back_trace( 'NOTICE', 'Usage - Completion Tokens: ' . $response_body["usage"]["completion_tokens"]);
-    // back_trace( 'NOTICE', 'Usage - Total Tokens: ' . $response_body["usage"]["total_tokens"]);
-
-    // Add the usage to the conversation tracker
-
-    // back_trace( 'NOTICE', '$response_body: ' . print_r($response_body, true));
-
     // Extract input and output tokens
     $input_tokens = $response_body->usage->prompt_tokens ?? 0;
     $output_tokens = $response_body->usage->completion_tokens ?? 0;
     $total_tokens = $input_tokens + $output_tokens;
 
-    if ($response_body->response->code == 200) { // Ensure response code logic matches your API
+    // Check if the response content is not empty
+    if (!empty($response_body->choices[0]->message->content)) {
         if ($input_tokens > 0) {
-            append_message_to_conversation_log($session_id, $user_id, $page_id, 'Prompt Tokens', null, null, $input_tokens);
+            append_message_to_conversation_log($session_id, $user_id, $page_id, 'Prompt Tokens', null, null, null, $input_tokens);
         }
 
         if ($output_tokens > 0) {
-            append_message_to_conversation_log($session_id, $user_id, $page_id, 'Completion Tokens', null, null, $output_tokens);
+            append_message_to_conversation_log($session_id, $user_id, $page_id, 'Completion Tokens', null, null, null, $output_tokens);
         }
 
         if ($total_tokens > 0) {
-            append_message_to_conversation_log($session_id, $user_id, $page_id, 'Total Tokens', null, null, $total_tokens);
+            append_message_to_conversation_log($session_id, $user_id, $page_id, 'Total Tokens', null, null, null, $total_tokens);
         }
     }
 
@@ -260,6 +263,8 @@ function chatbot_call_deepseek_api($api_key, $message) {
     if (isset($response_body->choices[0]->message->content) && !empty($response_body->choices[0]->message->content)) {
         $response_text = $response_body->choices[0]->message->content;
         addEntry('chatbot_chatgpt_context_history', $response_text);
+        // Clear locks on success
+        // Lock clearing removed - main send function handles locking
         return $response_text;
     } else {
         prod_trace( 'WARNING', 'No valid response text found in API response.');
@@ -268,6 +273,8 @@ function chatbot_call_deepseek_api($api_key, $message) {
             ? get_localized_errorResponses(get_locale(), $errorResponses) 
             : $errorResponses;
 
+        // Clear locks on error
+        // Lock clearing removed - main send function handles locking
         return $localized_errorResponses[array_rand($localized_errorResponses)];
     }
     

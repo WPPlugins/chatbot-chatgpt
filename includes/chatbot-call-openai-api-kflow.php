@@ -14,7 +14,7 @@ if ( ! defined( 'WPINC' ) ) {
 }
 
 // Call the ChatGPT API
-function chatbot_chatgpt_call_flow_api($api_key, $message) {
+function chatbot_chatgpt_call_flow_api($api_key, $message, $user_id = null, $page_id = null, $session_id = null, $assistant_id = null, $client_message_id = null, $assistant_row_id = null) {
 
     global $wpdb;
 
@@ -33,13 +33,35 @@ function chatbot_chatgpt_call_flow_api($api_key, $message) {
 
     global $kflow_data;
 
-    // DIAG - Diagnostics - Ver 1.8.6
-    // back_trace( 'NOTICE', 'chatbot_calll_flow_api()');
-    // back_trace( 'NOTICE', 'BEGIN $user_id: ' . $user_id);
-    // back_trace( 'NOTICE', 'BEGIN $page_id: ' . $page_id);
-    // back_trace( 'NOTICE', 'BEGIN $session_id: ' . $session_id);
-    // back_trace( 'NOTICE', 'BEGIN $thread_id: ' . $thread_id);
-    // back_trace( 'NOTICE', 'BEGIN $assistant_id: ' . $assistant_id);
+    // DIAG - Diagnostics - Ver 2.4.5
+    // back_trace("NOTICE", "Starting OpenAI KFlow API call");
+    // back_trace("NOTICE", "Message: " . $message);
+    // back_trace("NOTICE", "User ID: " . $user_id);
+    // back_trace("NOTICE", "Page ID: " . $page_id);
+    // back_trace("NOTICE", "Session ID: " . $session_id);
+    // back_trace("NOTICE", "Assistant ID: " . $assistant_id);
+    // back_trace("NOTICE", "Client Message ID: " . $client_message_id);
+
+    // Use client_message_id if provided, otherwise generate a unique message UUID for idempotency
+    $message_uuid = $client_message_id ? $client_message_id : wp_generate_uuid4();
+
+    // Lock the conversation BEFORE thread resolution to prevent empty-thread vs real-thread lock split
+    $conv_lock = 'chatgpt_conv_lock_' . wp_hash($assistant_id . '|' . $user_id . '|' . $page_id . '|' . $session_id);
+    $lock_timeout = 60; // 60 seconds timeout
+
+    // Check for duplicate message UUID in conversation log
+    $duplicate_key = 'chatgpt_message_uuid_' . $message_uuid;
+    if (get_transient($duplicate_key)) {
+        return "Error: Duplicate request detected. Please try again.";
+    }
+
+    // Lock check removed - main send function handles locking
+    set_transient($duplicate_key, true, 120); // 2 minutes to prevent duplicates - Ver 2.3.7
+
+    // Build conversation context using standardized function - Ver 2.3.9+
+    // This function handles conversation history building, message cleaning, and conversation continuity
+    // Note: Kflow is a flow controller, but we build context for consistency and potential use in custom GPT API calls
+    $conversation_context = chatbot_chatgpt_build_conversation_context('standard', 10, $session_id);
 
     // Fetch the KFlow data
     // $sequence_id = $kchat_settings['sequence_id'];
@@ -47,9 +69,6 @@ function chatbot_chatgpt_call_flow_api($api_key, $message) {
     $kflow_step = (int) get_chatbot_chatgpt_transients('kflow_step', null, null, $session_id);
 
     $kflow_data = kflow_get_sequence_data($kflow_sequence);
-
-    // DIAG - Diagnostics - Ver 1.9.5
-    // back_trace( 'NOTICE', '$kflow_data: ' . print_r($kflow_data, true));
 
     // Count the number of 'Steps' in the KFlow data
     $kflow_data['total_steps'] = count($kflow_data['Steps']);
@@ -74,7 +93,7 @@ function chatbot_chatgpt_call_flow_api($api_key, $message) {
         // Call the ChatGPT Assistant API
         $api_key = ''; // Not needed as this is stored in the assistant
         $thread_id = ''; // Not needed as this is the end of the script so no thread_id
-        $message = chatbot_chatgpt_custom_gpt_call_api($api_key, $message, $assistant_id, $thread_id, $session_id, $user_id, $page_id);
+        $message = chatbot_chatgpt_custom_gpt_call_api($api_key, $message, $assistant_id, $thread_id, $session_id, $user_id, $page_id, null, $assistant_row_id);
 
     } else {
 
@@ -106,19 +125,16 @@ function chatbot_chatgpt_call_flow_api($api_key, $message) {
     $response_body["usage"]["total_tokens"] = 0;
 
     // Add the usage to the conversation tracker
-    append_message_to_conversation_log($session_id, $user_id, $page_id, 'Prompt Tokens', null, null, $response_body["usage"]["prompt_tokens"]);
-    append_message_to_conversation_log($session_id, $user_id, $page_id, 'Completion Tokens', null, null, $response_body["usage"]["completion_tokens"]);
-    append_message_to_conversation_log($session_id, $user_id, $page_id, 'Total Tokens', null, null, $response_body["usage"]["total_tokens"]);
+    append_message_to_conversation_log($session_id, $user_id, $page_id, 'Prompt Tokens', null, null, null, $response_body["usage"]["prompt_tokens"]);
+    append_message_to_conversation_log($session_id, $user_id, $page_id, 'Completion Tokens', null, null, null, $response_body["usage"]["completion_tokens"]);
+    append_message_to_conversation_log($session_id, $user_id, $page_id, 'Total Tokens', null, null, null, $response_body["usage"]["total_tokens"]);
     
     // Context History
     addEntry('chatbot_chatgpt_context_history', $message);
 
     // Add message to conversation log
-    // DIAG Diagnostics
-    // back_trace( 'NOTICE', '$message: ' . $message);
     $thread_id = get_chatbot_chatgpt_threads($user_id, $session_id, $page_id, $assistant_id);
-    // back_trace( 'NOTICE', '$thread_id ' . $thread_id);
-    append_message_to_conversation_log($session_id, $user_id, $page_id, 'Chatbot', $thread_id, $assistant_id, $message);
+    append_message_to_conversation_log($session_id, $user_id, $page_id, 'Chatbot', $thread_id, $assistant_id, null, $message);
 
     // Get the user ID and page ID
     if (empty($user_id)) {
@@ -134,6 +150,8 @@ function chatbot_chatgpt_call_flow_api($api_key, $message) {
     }
 
     // Set success and return $message
+    // Clear locks on success
+    // Lock clearing removed - main send function handles locking
     return $message;
     
 }
@@ -144,33 +162,35 @@ function chatbot_chatgpt_retrieve_answers($session_id, $user_id, $page_id, $assi
     global $wpdb;
 
     $table_name = $wpdb->prefix . 'chatbot_chatgpt_conversation_log';
+    $max_answers = max( 0, (int) $max_answers );
 
-    // Get the answers from the conversation log
-    $answers = $wpdb->get_results("SELECT message_text
-                                    FROM $table_name
-                                    WHERE session_id = '$session_id'
-                                    AND user_id = '$user_id'
-                                    AND page_id = '$page_id'
-                                    AND assistant_id = '$assistant_id'
-                                    AND user_type = 'Visitor'
-                                    ORDER BY thread_id DESC
-                                    LIMIT $max_answers;
-                                ");
+    if ( $max_answers < 1 ) {
+        return array();
+    }
+
+    $answers = $wpdb->get_results( $wpdb->prepare(
+        "SELECT message_text FROM {$table_name}
+         WHERE session_id = %s AND user_id = %s AND page_id = %s
+           AND assistant_id = %s AND user_type = %s
+         ORDER BY thread_id DESC LIMIT %d",
+        $session_id,
+        $user_id,
+        $page_id,
+        $assistant_id,
+        'Visitor',
+        $max_answers
+    ) );
 
     // Initialize the answers array
     $answers_array = array();
 
     // if $answers is empty, return an empty array
     if (empty($answers)) {
-        // DIAG - Diagnostics
-        // back_trace( 'NOTICE', 'chatbot_chatgpt_retrieve_answers() - $answers is empty');
         return $answers_array;
     }
 
     // if $answer is an error, return an empty array
     if (is_wp_error($answers)) {
-        // DIAG - Diagnostics
-        // back_trace( 'NOTICE', 'chatbot_chatgpt_retrieve_answers() - $answers is an error' . $answers->get_error_message());
         return $answers_array;
     }
 
@@ -192,8 +212,6 @@ function chatbot_chatgpt_parse_template($template, $answers) {
 
     // if $template is empty, return an empty string
     if (empty($template)) {
-        // DIAG - Diagnostics
-        // back_trace( 'NOTICE', 'chatbot_chatgpt_parse_template() - $template is empty');
         return $message;
     }
 

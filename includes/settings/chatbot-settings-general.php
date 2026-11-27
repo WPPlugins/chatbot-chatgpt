@@ -28,13 +28,10 @@ function chatbot_chatgpt_bot_settings_section_callback($args) {
 // AI Platform Selection section callback - Ver 2.1.8
 function chatbot_ai_engine_section_callback($args) {
 
-    // DIAG - Diagnostics - Ver 2.1.8
-    // back_trace( 'NOTICE', 'chatbot_ai_engine_section_callback');
-
     $chatbot_ai_platform_choice = esc_attr(get_option('chatbot_ai_platform_choice', 'OpenAI'));
 
     ?>
-    <p>Configure the AI Platform for the Chatbot plugin. The default will be one of <?php echo $chatbot_ai_platform_choice ?>'s AI models; assumes you have or will provide a valid API key.</p>
+    <p>Configure the AI Platform for the Chatbot plugin. The default will be one of <?php echo esc_html( $chatbot_ai_platform_choice ); ?>'s AI models; assumes you have or will provide a valid API key.</p>
     <?php
 
 }
@@ -44,7 +41,7 @@ function chatbot_ai_platform_choice_callback($args) {
 
     $chatbot_ai_platform_choice = esc_attr(get_option('chatbot_ai_platform_choice', 'OpenAI'));
 
-    $platforms = ['OpenAI', 'NVIDIA', 'Markov Chain', 'Transformer', 'Anthropic', 'DeepSeek'];
+    $platforms = ['Anthropic', 'Azure OpenAI', 'DeepSeek', 'Google', 'Local Server', 'Markov Chain', 'Mistral', 'NVIDIA', 'OpenAI', 'Transformer'];
     if (!in_array($chatbot_ai_platform_choice, $platforms)) {
         $chatbot_ai_platform_choice = 'OpenAI';
     }
@@ -58,9 +55,13 @@ function chatbot_ai_platform_choice_callback($args) {
     ?>
     <select id="chatbot_ai_platform_choice" name="chatbot_ai_platform_choice">
         <option value="OpenAI" <?php selected( $chatbot_ai_platform_choice, 'OpenAI' ); ?>><?php echo esc_html( 'OpenAI' ); ?></option>
-        <option value="NVIDIA" <?php selected( $chatbot_ai_platform_choice, 'NVIDIA' ); ?>><?php echo esc_html( 'NVIDIA' ); ?></option>
         <option value="Anthropic" <?php selected( $chatbot_ai_platform_choice, 'Anthropic' ); ?>><?php echo esc_html( 'Anthropic' ); ?></option>
+        <option value="Azure OpenAI" <?php selected( $chatbot_ai_platform_choice, 'Azure OpenAI' ); ?>><?php echo esc_html( 'Azure OpenAI' ); ?></option>
         <option value="DeepSeek" <?php selected( $chatbot_ai_platform_choice, 'DeepSeek' ); ?>><?php echo esc_html( 'DeepSeek' ); ?></option>
+        <option value="Google" <?php selected( $chatbot_ai_platform_choice, 'Google' ); ?>><?php echo esc_html( 'Google' ); ?></option>
+        <option value="Local Server" <?php selected( $chatbot_ai_platform_choice, 'Local Server' ); ?>><?php echo esc_html( 'Local Server' ); ?></option>
+        <option value="Mistral" <?php selected( $chatbot_ai_platform_choice, 'Mistral' ); ?>><?php echo esc_html( 'Mistral' ); ?></option>
+        <option value="NVIDIA" <?php selected( $chatbot_ai_platform_choice, 'NVIDIA' ); ?>><?php echo esc_html( 'NVIDIA' ); ?></option>
         <?php
         $chatbot_chatgpt_enable_beta_features = esc_attr(get_option('chatbot_chatgpt_enable_beta_features', 'no'));
         if ($chatbot_chatgpt_enable_beta_features === 'yes') : ?>
@@ -75,9 +76,6 @@ function chatbot_ai_platform_choice_callback($args) {
 // Configure the chatbot's name and start status
 function chatbot_chatgpt_name_section_callback($args) {
 
-    // DIAG - Diagnostics - Ver 2.0.2.1
-    // back_trace( 'NOTICE', 'chatbot_chatgpt_name_section_callback');
-
     ?>
     <p>Configure the name of the chatbot and start status for the Chatbot.</p>
     <?php
@@ -87,15 +85,12 @@ function chatbot_chatgpt_name_section_callback($args) {
 function chatbot_chatgpt_message_limits_section_callback($args) {
     ?>
     <p>Configure message limits for (logged-in/registered) Users and (guest/unregistered) Visitors access.</p>
-    <p>The User Message Limit Settings applies to authenticated, registered and/or logged-in users. The Visitor Message Limit applies to unauthenticated, general, non-logged-in visitors or guests. The default is 999.</p>
+    <p>The User Message Limit applies to authenticated, registered, and logged-in users. Until you save a user limit, that default is 999 messages over the account's lifetime. The Visitor Message Limit applies to guests. Until you save a visitor limit, that default is 20 messages per day. A limit you have already saved stays as you saved it.</p>
     <?php
 }
 
 // Greeting settings section callback - Ver 1.3.0
 function chatbot_chatgpt_greetings_section_callback($args) {
-
-    // DIAG - Diagnostics - Ver 2.0.2.1
-    // back_trace( 'NOTICE', 'chatbot_chatgpt_greetings_section_callback');
 
     ?>
     <p>Configure the prompt and greetings for the Chatbot.</p>
@@ -103,10 +98,21 @@ function chatbot_chatgpt_greetings_section_callback($args) {
 
 }
 
+// Display Message Count - Ver 2.2.4
+function chatbot_chatgpt_display_message_count_callback($args) {
+    $chatbot_chatgpt_display_message_count = esc_attr(get_option('chatbot_chatgpt_display_message_count', 'No'));
+    ?>
+    <select id="chatbot_chatgpt_display_message_count" name="chatbot_chatgpt_display_message_count">
+        <option value="Yes" <?php selected( $chatbot_chatgpt_display_message_count, 'Yes' ); ?>><?php echo esc_html( 'Yes' ); ?></option>
+        <option value="No" <?php selected( $chatbot_chatgpt_display_message_count, 'No' ); ?>><?php echo esc_html( 'No' ); ?></option>
+    </select>
+    <?php
+}
+
 // Logged-in User Message Limit - Ver 1.9.6
 function chatbot_chatgpt_user_message_limit_setting_callback($args) {
-    // Get the saved chatbot_chatgpt_user_message_limit_setting value or default to 999
-    $message_limit = esc_attr(get_option('chatbot_chatgpt_user_message_limit_setting', '999'));
+    $user_quota = chatbot_chatgpt_actor_message_quota( true );
+    $message_limit = esc_attr( $user_quota['limit'] );
     // Allow for a range of message limits between 1 and 999 in 1-step increments - Ver 1.9.6
     ?>
     <select id="chatbot_chatgpt_user_message_limit_setting" name="chatbot_chatgpt_user_message_limit_setting">
@@ -122,7 +128,8 @@ function chatbot_chatgpt_user_message_limit_setting_callback($args) {
 // Limit Period Setting - Ver 2.1.6
 function chatbot_chatgpt_user_message_limit_period_setting_callback($args) {
     // Options: Hourly, Daily, Weekly, Monthly, Quarterly, Yearly, Lifetime
-    $message_limit_period = esc_attr(get_option('chatbot_chatgpt_user_message_limit_period_setting', 'Lifetime'));
+    $user_quota = chatbot_chatgpt_actor_message_quota( true );
+    $message_limit_period = esc_attr( $user_quota['period'] );
     ?>
     <select id="chatbot_chatgpt_user_message_limit_period_setting" name="chatbot_chatgpt_user_message_limit_period_setting">
         <option value="Hourly" <?php selected($message_limit_period, 'Hourly'); ?>>Hourly</option>
@@ -139,8 +146,8 @@ function chatbot_chatgpt_user_message_limit_period_setting_callback($args) {
 
 // Visitor Message Limit - Ver 2.0.1
 function chatbot_chatgpt_visitor_message_limit_setting_callback($args) {
-    // Get the saved chatbot_chatgpt_visitor_message_limit_setting value or default to 999
-    $visitor_message_limit = esc_attr(get_option('chatbot_chatgpt_visitor_message_limit_setting', '999'));
+    $visitor_quota = chatbot_chatgpt_actor_message_quota( false );
+    $visitor_message_limit = esc_attr( $visitor_quota['limit'] );
     // Allow for a range of visitor message limits between 1 and 999 in 1-step increments - Ver 2.0.1
     ?>
     <select id="chatbot_chatgpt_visitor_message_limit_setting" name="chatbot_chatgpt_visitor_message_limit_setting">
@@ -156,7 +163,8 @@ function chatbot_chatgpt_visitor_message_limit_setting_callback($args) {
 // Limit Period Setting - Ver 2.1.6
 function chatbot_chatgpt_visitor_message_limit_period_setting_callback($args) {
     // Options: Hourly, Daily, Weekly, Monthly, Quarterly, Yearly, Lifetime
-    $message_limit_period = esc_attr(get_option('chatbot_chatgpt_visitor_message_limit_period_setting', 'Lifetime'));
+    $visitor_quota = chatbot_chatgpt_actor_message_quota( false );
+    $message_limit_period = esc_attr( $visitor_quota['period'] );
     ?>
     <select id="chatbot_chatgpt_visitor_message_limit_period_setting" name="chatbot_chatgpt_visitor_message_limit_period_setting">
         <option value="Hourly" <?php selected($message_limit_period, 'Hourly'); ?>>Hourly</option>
@@ -172,10 +180,6 @@ function chatbot_chatgpt_visitor_message_limit_period_setting_callback($args) {
 
 // Additional settings section callback - Ver 1.3.0
 function chatbot_chatgpt_additional_setup_section_callback($args) {
-
-    // DIAG - Diagnostics - Ver 2.0.2.1
-    // back_trace( 'NOTICE', 'chatbot_chatgpt_additional_setup_section_callback');
-
     ?>
     <p>Configure several additional settings for the Chatbot.</p>
     <?php
@@ -303,9 +307,10 @@ function chatbot_chatgpt_input_rows_callback($args) {
     <select id="chatbot_chatgpt_input_rows" name="chatbot_chatgpt_input_rows">
         <?php
         for ($i = 1; $i <= 10; $i++) {
-            echo '<option value="' . $i . '" ' . selected( $chatbot_chatgpt_input_rows, $i ) . '>' . $i . '</option>';
+            echo '<option value="' . esc_attr( (string) $i ) . '"' . selected( $chatbot_chatgpt_input_rows, $i, false ) . '>' . esc_html( (string) $i ) . '</option>';
         }
         ?>
+    </select>
     <?php
 }
 
@@ -349,26 +354,174 @@ function chatbot_chatgpt_settings_setup_init() {
     );
 
     // Settings settings tab - Ver 1.3.0
-    register_setting('chatbot_chatgpt_settings', 'chatbot_chatgpt_bot_name');
-    register_setting('chatbot_chatgpt_settings', 'chatbot_chatgpt_start_status');
-    register_setting('chatbot_chatgpt_settings', 'chatbot_chatgpt_start_status_new_visitor');
-    register_setting('chatbot_chatgpt_settings', 'chatbot_chatgpt_bot_prompt');
-    register_setting('chatbot_chatgpt_settings', 'chatbot_chatgpt_initial_greeting');
-    register_setting('chatbot_chatgpt_settings', 'chatbot_chatgpt_subsequent_greeting');
-    register_setting('chatbot_chatgpt_settings', 'chatbot_chatgpt_allow_download_transcript');
-    register_setting('chatbot_chatgpt_settings', 'chatbot_chatgpt_force_page_reload');
-    register_setting('chatbot_chatgpt_settings', 'chatbot_chatgpt_conversation_continuation');
-    register_setting('chatbot_chatgpt_settings', 'chatbot_chatgpt_disclaimer_setting');
-    register_setting('chatbot_chatgpt_settings', 'chatbot_chatgpt_audience_choice');
-    register_setting('chatbot_chatgpt_settings', 'chatbot_chatgpt_input_rows');
-    register_setting('chatbot_chatgpt_settings', 'chatbot_chatgpt_speech_recognition');
-    register_setting('chatbot_chatgpt_settings', 'chatbot_chatgpt_user_message_limit_setting');
-    register_setting('chatbot_chatgpt_settings', 'chatbot_chatgpt_user_message_limit_period_setting');
-    register_setting('chatbot_chatgpt_settings', 'chatbot_chatgpt_visitor_message_limit_setting');
-    register_setting('chatbot_chatgpt_settings', 'chatbot_chatgpt_visitor_message_limit_period_setting');
-    register_setting('chatbot_chatgpt_settings', 'chatbot_chatgpt_use_advanced_content_search');
+    register_setting(
+        'chatbot_chatgpt_settings',
+        'chatbot_chatgpt_bot_name',
+        array(
+            'type'              => 'string',
+            'sanitize_callback' => 'sanitize_text_field',
+        )
+    );
+    register_setting(
+        'chatbot_chatgpt_settings',
+        'chatbot_chatgpt_start_status',
+        array(
+            'type'              => 'string',
+            'sanitize_callback' => 'sanitize_text_field',
+        )
+    );
+    register_setting(
+        'chatbot_chatgpt_settings',
+        'chatbot_chatgpt_start_status_new_visitor',
+        array(
+            'type'              => 'string',
+            'sanitize_callback' => 'sanitize_text_field',
+        )
+    );
+    register_setting(
+        'chatbot_chatgpt_settings',
+        'chatbot_chatgpt_bot_prompt',
+        array(
+            'type'              => 'string',
+            'sanitize_callback' => 'sanitize_text_field',
+        )
+    );
+    register_setting(
+        'chatbot_chatgpt_settings',
+        'chatbot_chatgpt_initial_greeting',
+        array(
+            'type'              => 'string',
+            'sanitize_callback' => 'sanitize_textarea_field',
+        )
+    );
+    register_setting(
+        'chatbot_chatgpt_settings',
+        'chatbot_chatgpt_subsequent_greeting',
+        array(
+            'type'              => 'string',
+            'sanitize_callback' => 'sanitize_textarea_field',
+        )
+    );
+    register_setting(
+        'chatbot_chatgpt_settings',
+        'chatbot_chatgpt_allow_download_transcript',
+        array(
+            'type'              => 'string',
+            'sanitize_callback' => 'chatbot_chatgpt_sanitize_yes_no',
+            'default'           => 'Yes',
+        )
+    );
+    register_setting(
+        'chatbot_chatgpt_settings',
+        'chatbot_chatgpt_force_page_reload',
+        array(
+            'type'              => 'string',
+            'sanitize_callback' => 'chatbot_chatgpt_sanitize_yes_no',
+            'default'           => 'No',
+        )
+    );
+    register_setting(
+        'chatbot_chatgpt_settings',
+        'chatbot_chatgpt_conversation_continuation',
+        array(
+            'type'              => 'string',
+            'sanitize_callback' => 'sanitize_text_field',
+            'default'           => 'Off',
+        )
+    );
+    register_setting(
+        'chatbot_chatgpt_settings',
+        'chatbot_chatgpt_disclaimer_setting',
+        array(
+            'type'              => 'string',
+            'sanitize_callback' => 'chatbot_chatgpt_sanitize_yes_no',
+        )
+    );
+    register_setting(
+        'chatbot_chatgpt_settings',
+        'chatbot_chatgpt_audience_choice',
+        array(
+            'type'              => 'string',
+            'sanitize_callback' => 'sanitize_text_field',
+        )
+    );
+    register_setting(
+        'chatbot_chatgpt_settings',
+        'chatbot_chatgpt_input_rows',
+        array(
+            'type'              => 'integer',
+            'sanitize_callback' => 'absint',
+        )
+    );
+    register_setting(
+        'chatbot_chatgpt_settings',
+        'chatbot_chatgpt_speech_recognition',
+        array(
+            'type'              => 'string',
+            'sanitize_callback' => 'chatbot_chatgpt_sanitize_yes_no',
+        )
+    );
+    register_setting(
+        'chatbot_chatgpt_settings',
+        'chatbot_chatgpt_display_message_count',
+        array(
+            'type'              => 'string',
+            'sanitize_callback' => 'chatbot_chatgpt_sanitize_yes_no',
+        )
+    );
+    register_setting(
+        'chatbot_chatgpt_settings',
+        'chatbot_chatgpt_user_message_limit_setting',
+        array(
+            'type'              => 'integer',
+            'sanitize_callback' => 'absint',
+            'default'           => 999,
+        )
+    );
+    register_setting(
+        'chatbot_chatgpt_settings',
+        'chatbot_chatgpt_user_message_limit_period_setting',
+        array(
+            'type'              => 'string',
+            'sanitize_callback' => 'sanitize_text_field',
+            'default'           => 'Lifetime',
+        )
+    );
+    register_setting(
+        'chatbot_chatgpt_settings',
+        'chatbot_chatgpt_visitor_message_limit_setting',
+        array(
+            'type'              => 'integer',
+            'sanitize_callback' => 'absint',
+            'default'           => 20,
+        )
+    );
+    register_setting(
+        'chatbot_chatgpt_settings',
+        'chatbot_chatgpt_visitor_message_limit_period_setting',
+        array(
+            'type'              => 'string',
+            'sanitize_callback' => 'sanitize_text_field',
+            'default'           => 'Daily',
+        )
+    );
+    register_setting(
+        'chatbot_chatgpt_settings',
+        'chatbot_chatgpt_use_advanced_content_search',
+        array(
+            'type'              => 'string',
+            'sanitize_callback' => 'chatbot_chatgpt_sanitize_yes_no',
+        )
+    );
 
-    register_setting('chatbot_chatgpt_settings', 'chatbot_ai_platform_choice');
+    register_setting(
+        'chatbot_chatgpt_settings',
+        'chatbot_ai_platform_choice',
+        array(
+            'type'              => 'string',
+            'sanitize_callback' => 'sanitize_text_field',
+        )
+    );
 
     // Chatbot Settings - AI Platform Selection
     add_settings_section(
@@ -423,6 +576,14 @@ function chatbot_chatgpt_settings_setup_init() {
         'Message Limit Settings',
         'chatbot_chatgpt_message_limits_section_callback',
         'chatbot_chatgpt_message_limits_settings'
+    );
+
+    add_settings_field(
+        'chatbot_chatgpt_display_message_count',
+        'Display Message Count',
+        'chatbot_chatgpt_display_message_count_callback',
+        'chatbot_chatgpt_message_limits_settings',
+        'chatbot_chatgpt_message_limits_section'
     );
 
     add_settings_field(

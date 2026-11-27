@@ -1,6 +1,6 @@
 <?php
 /**
- * Kognetiks Chatbot for WordPress - Transformer Model - Sentential Context Model (SCM) - Ver 2.2.1
+ * Kognetiks Chatbot - Transformer Model - Sentential Context Model (SCM) - Ver 2.2.1
  *
  * This file contains the code for implementing an enhanced Transformer-like algorithm in PHP.
  *
@@ -12,11 +12,587 @@ if ( ! defined( 'WPINC' ) ) {
     die();
 }
 
-// Main function to get the chatbot's response
-function transformer_model_sentential_context_model_response($input, $responseCount = 500) {
+// Sentential Context Model (SCM) - Transformer Model - Ver 2.2.6
+function transformer_model_sentential_context_model_response_lite($prompt, $max_tokens = null) {
 
-    // DIAG - Diagnostic - Ver 2.2.1
-    // back_trace( 'NOTICE', 'transformer_model_sentential_context_model_sentential_context_response');
+    global $wpdb;
+    global $stopWords;
+
+    function preprocess_text($text) {
+
+        global $stopWords;
+
+        $text = strtolower(wp_strip_all_tags($text));
+        $text = preg_replace('/[^a-z0-9 ]/', '', $text);
+        $text = preg_replace('/\s+/', ' ', $text);
+        $text = trim($text);
+        $words = explode(' ', $text);
+        $filtered_words = array_diff($words, $stopWords);
+        return implode(' ', $filtered_words);
+
+    }
+
+    function get_min_window_length($content_words, $prompt_words) {
+
+        $required = array_count_values($prompt_words);
+        $required_count = count($required);
+        $formed = [];
+        $formed_count = 0;
+        $min_window_length = PHP_INT_MAX;
+        $left = 0;
+        $n = count($content_words);
+    
+        for ($right = 0; $right < $n; $right++) {
+            $word = $content_words[$right];
+            if (isset($required[$word])) {
+                if (!isset($formed[$word])) {
+                    $formed[$word] = 0;
+                }
+                $formed[$word]++;
+                if ($formed[$word] == $required[$word]) {
+                    $formed_count++;
+                }
+            }
+    
+            while ($formed_count === $required_count && $left <= $right) {
+                $current_window_length = $right - $left + 1;
+                if ($current_window_length < $min_window_length) {
+                    $min_window_length = $current_window_length;
+                }
+    
+                $left_word = $content_words[$left];
+                if (isset($required[$left_word])) {
+                    $formed[$left_word]--;
+                    if ($formed[$left_word] < $required[$left_word]) {
+                        $formed_count--;
+                    }
+                }
+                $left++;
+            }
+        }
+    
+        return $min_window_length === PHP_INT_MAX ? null : $min_window_length;
+
+    }
+
+    $prompt = preprocess_text($prompt);
+
+    $highest_score = 0;
+    $best_match = "";
+    $batch_size = 50;
+    $offset = 0;
+
+    do {
+
+        $query = $wpdb->prepare(
+            "SELECT ID, post_title, post_content FROM {$wpdb->posts} 
+             WHERE " . chatbot_chatgpt_knowledge_post_sql_clause() . "
+             AND (post_type = 'post' OR post_type = 'page' OR post_type = 'product')
+             LIMIT %d OFFSET %d", $batch_size, $offset
+        );
+        $results = $wpdb->get_results($query);
+    
+        if (empty($results)) {
+            break;
+        }
+
+        // Find the max frequency in this batch to normalize frequency scores
+        $max_frequency = 1;
+        // Get the similarity threshold for the prompt
+        $similarity_threshold = esc_attr(get_option('chatbot_transformer_model_similarity_threshold', 0.7));
+
+        // Weight adjacency score higher (e.g., 70%) and frequency lower (30%)
+        $adjacency_score_threshold = $similarity_threshold;
+        $normalization_frequency_threshold = 1.0 - $adjacency_score_threshold;
+
+        foreach ($results as $post) {
+
+            if ( ! isset( $post->ID ) || ! chatbot_chatgpt_is_post_eligible_for_knowledge( (int) $post->ID ) ) {
+                continue;
+            }
+            $content = preprocess_text( chatbot_chatgpt_post_content_for_knowledge( (int) $post->ID ) );
+            if (empty($content)) continue;
+
+            $content_words = explode(' ', $content);
+            $word_frequencies = array_count_values($content_words);
+            $prompt_words = explode(' ', $prompt);
+            $intersection = array_intersect($content_words, $prompt_words);
+            
+            $frequency_score = 0;
+            foreach ($intersection as $word) {
+                $frequency_score += $word_frequencies[$word];
+            }
+
+            if ($frequency_score > $max_frequency) {
+                $max_frequency = $frequency_score;
+            }
+
+        }
+
+        foreach ($results as $post) {
+
+            if ( ! isset( $post->ID ) || ! chatbot_chatgpt_is_post_eligible_for_knowledge( (int) $post->ID ) ) {
+                continue;
+            }
+            $content = preprocess_text( chatbot_chatgpt_post_content_for_knowledge( (int) $post->ID ) );
+            if (empty($content)) continue;
+
+            $content_words = explode(' ', $content);
+            $word_frequencies = array_count_values($content_words);
+            $prompt_words = explode(' ', $prompt);
+            $intersection = array_intersect($content_words, $prompt_words);
+            
+            $frequency_score = 0;
+            foreach ($intersection as $word) {
+                $frequency_score += $word_frequencies[$word];
+            }
+
+            // Normalize frequency score (0-100)
+            $normalized_frequency = ($frequency_score / $max_frequency) * 100;
+
+            // Compute adjacency score using the minimum window method
+            $min_window = get_min_window_length($content_words, $prompt_words);
+            if ($min_window !== null) {
+                $best_possible = count($prompt_words);
+                $worst_possible = count($content_words);
+                $normalized_distance = ($min_window - $best_possible) / max(1, ($worst_possible - $best_possible));
+                $adjacency_score = 100 * (1 - $normalized_distance);
+                $adjacency_score = max(0, min(100, $adjacency_score));
+            } else {
+                $adjacency_score = 0;
+            }
+
+            // Weight adjacency score higher (e.g., 70%) and frequency lower (30%)
+            $combined_score = ($adjacency_score_threshold * $adjacency_score) + ($normalization_frequency_threshold * $normalized_frequency);
+
+            if ($combined_score > $highest_score) {
+                $highest_score = $combined_score;
+                $best_match = "";
+
+                if (!empty($intersection)) {
+                    $matched_word = reset($intersection);
+                    $match_index = array_search($matched_word, $content_words);
+                    $sentences = preg_split('/(?<=[.!?])\s+/', chatbot_chatgpt_post_content_for_knowledge( (int) $post->ID ));
+                    $sentence_count = count($sentences);
+                    $sentence_index = 0;
+
+                    foreach ($sentences as $index => $sentence) {
+                        if (stripos($sentence, $matched_word) !== false) {
+                            $sentence_index = $index;
+                            break;
+                        }
+                    }
+
+                    $sentence_response_length = esc_attr(get_option('chatbot_transformer_model_sentence_response_length', 3));
+                    $leading_sentence_ratio = esc_attr(get_option('chatbot_transformer_model_leading_sentences_ratio', 0.5));
+                    $sentences_before = max(0, $sentence_index - round($leading_sentence_ratio * $sentence_response_length));
+                    $start_index = max(0, $sentences_before);
+                    $end_index = min($sentence_count - 1, $start_index + $sentence_response_length - 1);
+                    $actual_response_length = min($sentence_response_length, $end_index - $start_index + 1);
+                    $end_index = $start_index + $actual_response_length - 1;
+
+                    for ($i = $start_index; $i <= $end_index; $i++) {
+                        $best_match .= $sentences[$i] . ' ';
+                    }
+
+
+                }
+            }
+        }
+
+        $offset += $batch_size;
+
+    } while (!empty($results));
+
+    global $no_matching_content_response;
+    
+    return $highest_score > 0 ? $best_match : $no_matching_content_response[array_rand($no_matching_content_response)];
+
+}
+
+// Sentential Context Model (SCM) - Transformer Model - Ver 2.2.6
+function transformer_model_sentential_context_model_response_lite_version_two($prompt, $max_tokens = null) {
+    global $wpdb;
+    global $stopWords;
+
+    // Preprocess text: convert to lowercase, strip HTML tags, remove punctuation/extra spaces, and filter out stop words.
+    function preprocess_text($text) {
+        global $stopWords;
+        $text = strtolower(wp_strip_all_tags($text));
+        $text = preg_replace('/[^a-z0-9 ]/', '', $text);
+        $text = preg_replace('/\s+/', ' ', $text);
+        $text = trim($text);
+        $words = explode(' ', $text);
+        $filtered_words = array_diff($words, $stopWords);
+        return implode(' ', $filtered_words);
+    }
+
+    // Helper function: find the minimum window length in $content_words that contains all $prompt_words.
+    function get_min_window_length($content_words, $prompt_words) {
+        $required = array_count_values($prompt_words);
+        $required_count = count($required);
+        $formed = [];
+        $formed_count = 0;
+        $min_window_length = PHP_INT_MAX;
+        $left = 0;
+        $n = count($content_words);
+    
+        for ($right = 0; $right < $n; $right++) {
+            $word = $content_words[$right];
+            if (isset($required[$word])) {
+                if (!isset($formed[$word])) {
+                    $formed[$word] = 0;
+                }
+                $formed[$word]++;
+                if ($formed[$word] == $required[$word]) {
+                    $formed_count++;
+                }
+            }
+    
+            while ($formed_count === $required_count && $left <= $right) {
+                $current_window_length = $right - $left + 1;
+                if ($current_window_length < $min_window_length) {
+                    $min_window_length = $current_window_length;
+                }
+    
+                $left_word = $content_words[$left];
+                if (isset($required[$left_word])) {
+                    $formed[$left_word]--;
+                    if ($formed[$left_word] < $required[$left_word]) {
+                        $formed_count--;
+                    }
+                }
+                $left++;
+            }
+        }
+    
+        return $min_window_length === PHP_INT_MAX ? null : $min_window_length;
+    }
+
+    // Preprocess the prompt.
+    $prompt = preprocess_text($prompt);
+
+    // Initialize variables.
+    $highest_score = 0;
+    $best_match = "";
+    $batch_size = 50;
+    $offset = 0;
+
+    do {
+        // Fetch a batch of posts, pages, and products.
+        $query = $wpdb->prepare(
+            "SELECT ID, post_title, post_content FROM {$wpdb->posts} 
+             WHERE " . chatbot_chatgpt_knowledge_post_sql_clause() . "
+             AND (post_type = 'post' OR post_type = 'page' OR post_type = 'product')
+             LIMIT %d OFFSET %d", $batch_size, $offset
+        );
+        $results = $wpdb->get_results($query);
+    
+        if (empty($results)) {
+            break;
+        }
+    
+        foreach ($results as $post) {
+            if ( ! isset( $post->ID ) || ! chatbot_chatgpt_is_post_eligible_for_knowledge( (int) $post->ID ) ) {
+                continue;
+            }
+            $content = preprocess_text( chatbot_chatgpt_post_content_for_knowledge( (int) $post->ID ) );
+    
+            // Skip if content is empty.
+            if (empty($content)) {
+                continue;
+            }
+    
+            // Tokenize content.
+            $content_words = explode(' ', $content);
+    
+            // Calculate word frequencies in the content.
+            $word_frequencies = array_count_values($content_words);
+    
+            // Calculate similarity using word intersection and frequency.
+            $prompt_words = explode(' ', $prompt);
+            $intersection = array_intersect($content_words, $prompt_words);
+            $frequency_score = 0;
+    
+            foreach ($intersection as $word) {
+                $frequency_score += $word_frequencies[$word];
+            }
+    
+            // Frequency score normalized: fraction of prompt words (scaled to 0-100 later).
+            $score = $frequency_score / max(1, count($prompt_words));
+    
+            // Calculate adjacency score using the minimum window approach.
+            $min_window = get_min_window_length($content_words, $prompt_words);
+    
+            if ($min_window !== null) {
+                // Best-case: window equals count($prompt_words); worst-case: window equals total content words.
+                $best_possible = count($prompt_words);
+                $worst_possible = count($content_words);
+                $normalized_distance = ($min_window - $best_possible) / max(1, ($worst_possible - $best_possible));
+                $adjacency_score = 100 * (1 - $normalized_distance);
+                $adjacency_score = max(0, min(100, $adjacency_score));
+            } else {
+                $adjacency_score = 0;
+            }
+    
+            // Normalize the frequency score to 0-100.
+            $normalized_frequency = $score * 100;
+    
+            // Combine frequency and adjacency scores.
+            $combined_score = ($normalized_frequency + $adjacency_score) / 2;
+    
+            // Update best match if this content has a higher combined score.
+            if ($combined_score > $highest_score) {
+                $highest_score = $combined_score;
+                $best_match = "";
+    
+                if (!empty($intersection)) {
+                    $matched_word = reset($intersection);
+                    $match_index = array_search($matched_word, $content_words);
+    
+                    // Split the original post content into sentences.
+                    $sentences = preg_split('/(?<=[.!?])\s+/', chatbot_chatgpt_post_content_for_knowledge( (int) $post->ID ));
+                    $sentence_count = count($sentences);
+    
+                    // Find the sentence containing the matched word.
+                    $sentence_index = 0;
+                    foreach ($sentences as $index => $sentence) {
+                        if (stripos($sentence, $matched_word) !== false) {
+                            $sentence_index = $index;
+                            break;
+                        }
+                    }
+    
+                    // Determine the number of sentences to include in the result.
+                    $sentence_response_length = esc_attr(get_option('chatbot_transformer_model_sentence_response_length', 3));
+                    $start_index = max(0, $sentence_index - 1);
+                    $end_index = min($sentence_count - 1, $sentence_index + $sentence_response_length - 1);
+                    $actual_response_length = min($sentence_response_length, $end_index - $start_index + 1);
+                    $end_index = $start_index + $actual_response_length - 1;
+    
+                    for ($i = $start_index; $i <= $end_index; $i++) {
+                        $best_match .= $sentences[$i] . ' ';
+                    }
+    
+                }
+            }
+        }
+    
+        $offset += $batch_size;
+    } while (!empty($results));
+    
+    return $highest_score > 0 ? $best_match : "I couldn't find relevant content for your query.";
+
+}
+
+// Sentential Context Model (SCM) - Transformer Model - Ver 2.2.6
+function transformer_model_sentential_context_model_response_lite_version_one($prompt, $max_tokens = null) {
+
+    global $wpdb;
+    global $stopWords;
+
+    // Preprocess text (convert to lowercase, remove special characters, stop words)
+    function preprocess_text($text) {
+
+        global $stopWords;
+        // Convert to lowercase and strip HTML tags
+        $text = strtolower(wp_strip_all_tags($text));
+        // Remove punctuation and special characters
+        $text = preg_replace('/[^a-z0-9 ]/', '', $text);
+        // Remove extra spaces
+        $text = preg_replace('/\s+/', ' ', $text);
+        // Trim leading and trailing spaces
+        $text = trim($text);
+        // Tokenize text
+        $words = explode(' ', $text);
+        // Remove stop words
+        $filtered_words = array_diff($words, $stopWords);
+        // Return preprocessed text
+        return implode(' ', $filtered_words);
+
+    }
+
+    $prompt = preprocess_text($prompt);
+
+    // Reset variables
+    $highest_score = 0;
+    $best_match = "";
+    $batch_size = 50;
+    $offset = 0;
+
+    do {
+
+        // Fetch a batch of posts, pages, and products
+        $query = $wpdb->prepare(
+            "SELECT ID, post_title, post_content FROM {$wpdb->posts} 
+            WHERE " . chatbot_chatgpt_knowledge_post_sql_clause() . "
+            AND (post_type = 'post' OR post_type = 'page' OR post_type = 'product')
+            LIMIT %d OFFSET %d", $batch_size, $offset
+        );
+        $results = $wpdb->get_results($query);
+
+        if (empty($results)) {
+            break;
+        }
+
+        foreach ($results as $post) {
+
+            if ( ! isset( $post->ID ) || ! chatbot_chatgpt_is_post_eligible_for_knowledge( (int) $post->ID ) ) {
+                continue;
+            }
+            $content = preprocess_text( chatbot_chatgpt_post_content_for_knowledge( (int) $post->ID ) );
+
+            // Skip if content is empty
+            if (empty($content)) {
+                continue;
+            }
+
+            // Tokenize content
+            $content_words = explode(' ', $content);
+
+            // Calculate word frequencies in the content
+            $word_frequencies = array_count_values($content_words);
+
+            // Calculate similarity using word intersection and frequency
+            $prompt_words = explode(' ', $prompt);
+            $intersection = array_intersect($content_words, $prompt_words);
+            $frequency_score = 0;
+
+            foreach ($intersection as $word) {
+
+                $frequency_score += $word_frequencies[$word];
+
+            }
+
+            $scoring_algorithm = 'pairwise'; // Set to 'average' or 'pairwise'
+
+            if ( $scoring_algorithm == 'average' ) { // ORIGINAL
+
+                $score = $frequency_score / max(1, count($prompt_words));
+
+                // Calculate adjacency score
+                $positions = [];
+
+                foreach ($prompt_words as $word) {
+
+                    $pos = array_keys($content_words, $word);
+                    if (!empty($pos)) {
+                        $positions = array_merge($positions, $pos);
+                    }
+
+                }
+
+                if (count($positions) > 1) {
+
+                    sort($positions);
+                    $total_distance = 0;
+                    for ($i = 1; $i < count($positions); $i++) {
+                        $total_distance += $positions[$i] - $positions[$i - 1];
+                    }
+                    $average_distance = $total_distance / (count($positions) - 1);
+                    $max_possible_distance = count($content_words) - 1;
+                    $adjacency_score = 100 * (1 - ($average_distance / $max_possible_distance));
+
+                } else {
+
+                    $adjacency_score = 0;
+
+                }
+
+            } elseif ( $scoring_algorithm == 'pairwise' ) {
+
+                // Calculate frequency score (already computed elsewhere)
+                $score = $frequency_score / max(1, count($prompt_words));
+
+                // Calculate adjacency score using the minimum distance between any two prompt words.
+                $positions = [];
+                foreach ($prompt_words as $word) {
+                    $pos = array_keys($content_words, $word);
+                    if (!empty($pos)) {
+                        $positions = array_merge($positions, $pos);
+                    }
+                }
+
+                if (count($positions) > 1) {
+                    sort($positions);
+                    $min_distance = PHP_INT_MAX;
+                    for ($i = 1; $i < count($positions); $i++) {
+                        $distance = $positions[$i] - $positions[$i - 1];
+                        if ($distance < $min_distance) {
+                            $min_distance = $distance;
+                        }
+                    }
+                    $max_possible_distance = count($content_words) - 1;
+                    $adjacency_score = 100 * (1 - ($min_distance / $max_possible_distance));
+                } else {
+                    $adjacency_score = 0;
+                }
+
+            } else {
+
+                return ("Error: Invalid scoring algorithm: " . $scoring_algorithm);
+
+            }
+
+            // Combine the intersection score and adjacency score
+            $combined_score = ($score + $adjacency_score) / 2;
+
+            // Update highest score and best match
+            if ($combined_score > $highest_score) {
+
+                $highest_score = $combined_score;
+
+                // Get the best match content
+                $best_match = "";
+
+                if (!empty($intersection)) {
+
+                    $match_index = array_search(reset($intersection), $content_words);
+
+                    // Split content into sentences
+                    $sentences = preg_split('/(?<=[.!?])\s+/', chatbot_chatgpt_post_content_for_knowledge( (int) $post->ID ));
+                    $sentence_count = count($sentences);
+
+                    // Find the sentence containing the match
+                    $sentence_index = 0;
+                    foreach ($sentences as $index => $sentence) {
+
+                        if (stripos($sentence, reset($intersection)) !== false) {
+                            $sentence_index = $index;
+                            break;
+                        }
+
+                    }
+
+                    // Get store number of sentences around the matching sentence
+                    $sentence_response_length = esc_attr(get_option('chatbot_transformer_model_sentence_response_length', 3));
+                    $start_index = max(0, $sentence_index - 1);
+                    $end_index = min($sentence_count - 1, $sentence_index + $sentence_response_length - 1);
+
+                    // Ensure the number of sentences does not exceed the stored value
+                    $actual_response_length = min($sentence_response_length, $end_index - $start_index + 1);
+                    $end_index = $start_index + $actual_response_length - 1;
+
+                    for ($i = $start_index; $i <= $end_index; $i++) {
+
+                        $best_match .= $sentences[$i] . ' ';
+
+                    }
+
+                }
+            }
+        }
+
+        $offset += $batch_size;
+
+    } while (!empty($results));
+
+    return $highest_score > 0 ? $best_match : "I couldn't find relevant content for your query.";
+
+}
+
+// Sentential Context Model (SCM) - Transformer Model - Ver 2.2.1
+function transformer_model_sentential_context_model_response($input, $responseCount = 500) {
 
     // Normalize the input string - Ver 2.2.2
     if (class_exists('Normalizer')) {
@@ -29,18 +605,12 @@ function transformer_model_sentential_context_model_response($input, $responseCo
 
     // Set the window size for co-occurrence matrix
     $windowSize = intval(esc_attr(get_option('chatbot_transformer_model_word_content_window_size', 3)));
-    // DIAG - Diagnostic - Ver 2.2.1
-    // back_trace( 'NOTICE', 'Window Size: ' . $windowSize);
-
-    // DIAG - Diagnostic - Ver 2.2.1
-    // back_trace( 'NOTICE', 'Response Count: ' . $responseCount);
 
     // MOVED TO transformer-model-scheduler.php
     // Build embeddings (with caching for performance)
     $embeddings = transformer_model_sentential_context_get_cached_embeddings($corpus, $windowSize);
 
     // Generate contextual response
-    // back_trace( 'NOTICE', '$responseCount: ' . $responseCount);
     $response = transformer_model_sentential_context_generate_contextual_response($input, $embeddings, $corpus, $responseCount);
 
     return $response;
@@ -50,9 +620,6 @@ function transformer_model_sentential_context_model_response($input, $responseCo
 // Function to fetch WordPress page and post content
 function transformer_model_sentential_context_fetch_wordpress_content($input = null) {
 
-    // DIAG - Diagnostic - Ver 2.2.1
-    // back_trace( 'NOTICE', 'transformer_model_sentential_context_fetch_wordpress_content');
-
     global $wpdb;
     global $no_matching_content_response;
 
@@ -60,8 +627,6 @@ function transformer_model_sentential_context_fetch_wordpress_content($input = n
     if (empty($input)) {
         return '';
     }
-    // DIAG - Diagnostics - Ver 2.2.1
-    // back_trace( 'NOTICE', '$input: ' . $input);
 
     // Step 1 - Normalize and remove stop words
     // $input = preg_replace('/[^\w\s]/', '', $input);
@@ -72,9 +637,6 @@ function transformer_model_sentential_context_fetch_wordpress_content($input = n
 
     // FIXME - OVERRIDE - Ver 2.2.4
     $all_words = $words;
-
-    // DIAG - Diagnostic - Ver 2.2.4
-    // back_trace( 'NOTICE', 'Words: ' . implode(', ', $words));
 
     // Step 2 - Query the TF-IDF table for the highest-scoring words
     $table_name = $wpdb->prefix . 'chatbot_chatgpt_knowledge_base_tfidf';
@@ -106,11 +668,6 @@ function transformer_model_sentential_context_fetch_wordpress_content($input = n
     $existing_words = array_column($results, 'word');
     $remaining_words = array_diff($words, $existing_words);
 
-    // DIAG - Diagnostic - Ver 2.2.1 - Print the words and scores
-    // for ($i = 0; $i < count($results); $i++) {
-    //     back_trace( 'NOTICE', 'Word: ' . $results[$i]['word'] . ' - Score: ' . $results[$i]['score']);
-    // }
-
     // Ensure results meet the limit
     if (count($results) > $limit) {
         $results = array_slice($results, 0, $limit);
@@ -127,11 +684,6 @@ function transformer_model_sentential_context_fetch_wordpress_content($input = n
         return ['word' => $word, 'score' => 0];
     }, $remaining_words));
 
-    // DIAG - Diagnostic - Ver 2.2.1 - Print the words and scores
-    // for ($i = 0; $i < count($results); $i++) {
-    //     back_trace( 'NOTICE', 'Word: ' . $results[$i]['word'] . ' - Score: ' . $results[$i]['score']);
-    // }
-
     // Define the window size
     $window_size = get_option('chatbot_transformer_model_word_content_windows_size', 3); // Default to 3 if not set
 
@@ -143,17 +695,23 @@ function transformer_model_sentential_context_fetch_wordpress_content($input = n
 
     // // ORIGINAL APPROACH
     // Use a sliding window to group words
+    // Build LIKE conditions using prepared statements for security
+    $like_condition_parts = [];
+    $like_condition_values = [];
+    
     for ($i = 0; $i <= count($final_words) - $window_size; $i++) {
         $group = array_slice($final_words, $i, $window_size);
         $group_clauses = [];
         foreach ($group as $word) {
             $escaped_word = $wpdb->esc_like($word);
-            $group_clauses[] = "post_content LIKE '%" . esc_sql($escaped_word) . "%'";
+            $group_clauses[] = "post_content LIKE %s";
+            $like_condition_values[] = '%' . $escaped_word . '%';
         }
-        $like_conditions[] = '(' . implode(' AND ', $group_clauses) . ')';
+        $like_condition_parts[] = '(' . implode(' AND ', $group_clauses) . ')';
     }
+    
     // Combine all groups with OR
-    $like_condition = implode(' OR ', $like_conditions);
+    $like_condition_template = implode(' OR ', $like_condition_parts);
 
     // // VERION 2
     // for ($i = 0; $i <= count($final_words) - $window_size; $i++) {
@@ -186,23 +744,25 @@ function transformer_model_sentential_context_fetch_wordpress_content($input = n
     // // Require at least one group to match
     // $like_condition = implode(' AND ', $like_conditions);
 
-    // DIAG - Diagnostic - Ver 2.2.4
-    // back_trace( 'NOTICE', 'Like Condition: ' . $like_condition);
-
     // Handle error for no matching content
-    if (empty($like_condition)) {
+    if (empty($like_condition_template) || empty($like_condition_values)) {
         return $no_matching_content_response[array_rand($no_matching_content_response)];
     }
 
     // Step 5 - Fetch WordPress content
-    $sql = $wpdb->prepare("
-        SELECT post_content
+    // Build the complete SQL query with proper parameterization
+    // Combine base query placeholders with LIKE condition placeholders
+    $sql_template = "
+        SELECT ID, post_content
         FROM {$wpdb->posts}
-        WHERE post_status = %s
+        WHERE " . chatbot_chatgpt_knowledge_post_sql_clause() . "
         AND (post_type = %s OR post_type = %s)
-    ", 'publish', 'post', 'page');
-
-    $sql .= " AND ({$like_condition})";
+        AND (" . $like_condition_template . ")
+    ";
+    
+    // Prepare the complete query with all values
+    $prepare_args = array_merge(['post', 'page'], $like_condition_values);
+    $sql = call_user_func_array([$wpdb, 'prepare'], array_merge([$sql_template], $prepare_args));
 
     $results = $wpdb->get_results($sql, ARRAY_A);
 
@@ -210,14 +770,19 @@ function transformer_model_sentential_context_fetch_wordpress_content($input = n
     $content = '';
     if (!empty($results)) {
         foreach ($results as $row) {
-            $content .= $row['post_content'] . ' ';
+            $post_id = isset( $row['ID'] ) ? (int) $row['ID'] : 0;
+            $eligible = chatbot_chatgpt_post_content_for_knowledge( $post_id );
+            if ( $eligible === '' ) {
+                continue;
+            }
+            $content .= $eligible . ' ';
         }
     } else {
         $content = $no_matching_content_response[array_rand($no_matching_content_response)];
     }
 
     // Clean and return content
-    $content = strip_tags($content);
+    $content = wp_strip_all_tags($content);
     $content = html_entity_decode($content, ENT_QUOTES | ENT_HTML5);
 
     return $content;
@@ -226,9 +791,6 @@ function transformer_model_sentential_context_fetch_wordpress_content($input = n
 
 // Function to build or retrieve cached embeddings
 function transformer_model_sentential_context_get_cached_embeddings($corpus, $windowSize = 3) {
-
-    // DIAG - Diagnostic - Ver 2.2.1
-    // back_trace( 'NOTICE', 'transformer_model_sentential_context_get_cached_embeddings');
 
     $embeddings = transformer_model_sentential_context_build_cooccurrence_matrix($corpus, $windowSize);
 
@@ -239,29 +801,25 @@ function transformer_model_sentential_context_get_cached_embeddings($corpus, $wi
 // Function to build a co-occurrence matrix for word embeddings
 function transformer_model_sentential_context_build_cooccurrence_matrix($corpus, $windowSize = 3) {
 
-    // DIAG - Diagnostic - Ver 2.2.1
-    // back_trace( 'NOTICE', 'transformer_model_sentential_context_build_cooccurrence_matrix');
-
     $matrix = [];
     $words = preg_split('/\s+/', strtolower($corpus)); // Tokenize and normalize
-    $words = transformer_model_sentential_context_remove_stop_words($words); // Remove stop words
+    // Filtered tokens are a consecutive sequence; windows use those positions.
+    $words = transformer_model_sentential_context_remove_stop_words($words);
 
-    foreach ($words as $i => $word) {
+    $n = count($words);
+    for ($i = 0; $i < $n; $i++) {
+        $word = $words[$i];
 
         if (!isset($matrix[$word])) {
             $matrix[$word] = [];
         }
 
-        for ($j = max(0, $i - $windowSize); $j <= min(count($words) - 1, $i + $windowSize); $j++) {
-            if ($i !== $j) {
-                if (isset($words[$j])) {
-                    $contextWord = $words[$j];
-                } else {
-                    // Handle the case where the index does not exist
-                    $contextWord = null; // or any default value
-                }
-                $matrix[$word][$contextWord] = ($matrix[$word][$contextWord] ?? 0) + 1;
+        for ($j = max(0, $i - $windowSize); $j <= min($n - 1, $i + $windowSize); $j++) {
+            if ($i === $j) {
+                continue;
             }
+            $contextWord = $words[$j];
+            $matrix[$word][$contextWord] = ($matrix[$word][$contextWord] ?? 0) + 1;
         }
     }
 
@@ -272,9 +830,6 @@ function transformer_model_sentential_context_build_cooccurrence_matrix($corpus,
 // Function to remove stop words from an array of words
 function transformer_model_sentential_context_remove_stop_words($words) {
 
-    // DIAG - Diagnostic - Ver 2.2.1
-    // back_trace( 'NOTICE', 'transformer_model_sentential_context_remove_stop_words');
-
     // Use global stop words list
     global $stopWords;
 
@@ -282,15 +837,14 @@ function transformer_model_sentential_context_remove_stop_words($words) {
         $stopWords = array(); // Ensure $stopWords is an array
     }
 
-    return array_diff($words, $stopWords);
+    // array_diff() preserves keys and can leave gaps. Callers that walk token
+    // positions (co-occurrence windows, etc.) need a dense filtered sequence.
+    return array_values(array_diff($words, $stopWords));
 
 }
 
 // Function to calculate cosine similarity between two vectors
 function transformer_model_sentential_context_cosine_similarity($vectorA, $vectorB) {
-
-    // DIAG - Diagnostic - Ver 2.2.1
-    // back_trace( 'NOTICE', 'transformer_model_sentential_context_cosine_similarity' );
 
     $commonKeys = array_intersect_key($vectorA, $vectorB);
 
@@ -322,10 +876,6 @@ function transformer_model_sentential_context_cosine_similarity($vectorA, $vecto
 }
 
 function transformer_model_sentential_context_generate_contextual_response($input, $embeddings, $corpus, $maxTokens = 500) {
-
-    // DIAG - Diagnostic - Ver 2.3.0
-    // back_trace( 'NOTICE', 'transformer_model_sentential_context_generate_contextual_response');
-    // back_trace( 'NOTICE', 'Max Tokens: ' . $maxTokens);
 
     // Tokenize the corpus into sentences
     $sentences = preg_split('/(?<=[.?!])\s+/', $corpus);
@@ -466,13 +1016,6 @@ function transformer_model_sentential_context_generate_contextual_response($inpu
     $totalSentencesAnalyzed = count($sentences);
 
     // Before returning repsonse log the key stats
-    // back_trace( 'NOTICE', 'Key Stats:');
-    // back_trace( 'NOTICE', ' - Input: ' . $input);
-    // back_trace( 'NOTICE', ' - Similarity Threshold: ' . $similarityThreshold);
-    // back_trace( 'NOTICE', ' - Highest Similarity: ' . $highestSimilarity);
-    // back_trace( 'NOTICE', ' - Average Similarity: ' . $averageSimilarity);
-    // back_trace( 'NOTICE', ' - Matches Above Threshold: ' . $numMatchesAboveThreshold);
-    // back_trace( 'NOTICE', ' - Total Sentences Analyzed: ' . $totalSentencesAnalyzed);
 
     // Return the response
     return $response;

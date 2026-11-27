@@ -13,27 +13,70 @@ if ( ! defined( 'WPINC' ) ) {
     die();
 }
 
+/**
+ * Last extension if it is one of pdf, txt, csv, png, or jpg. jpeg is stored as jpg.
+ *
+ * @param string $filename Remote or local name.
+ * @return string
+ */
+function chatbot_chatgpt_safe_download_extension( $filename ) {
+    $allowed = array( 'pdf', 'txt', 'csv', 'png', 'jpg', 'jpeg' );
+    $name    = wp_basename( str_replace( '\\', '/', (string) $filename ) );
+    $name    = strtolower( $name );
+    if ( ! preg_match( '/\.([a-z0-9]+)$/', $name, $matches ) ) {
+        return '';
+    }
+    if ( ! in_array( $matches[1], $allowed, true ) ) {
+        return '';
+    }
+
+    return ( 'jpeg' === $matches[1] ) ? 'jpg' : $matches[1];
+}
+
+/**
+ * Content types accepted for a downloaded assistant file.
+ *
+ * @param string $ext Allowlisted extension.
+ * @return string[]
+ */
+function chatbot_chatgpt_download_finfo_types( $ext ) {
+    $map = array(
+        'pdf' => array( 'application/pdf' ),
+        'txt' => array( 'text/plain' ),
+        'csv' => array( 'text/plain', 'text/csv', 'application/csv' ),
+        'png' => array( 'image/png' ),
+        'jpg' => array( 'image/jpeg' ),
+    );
+
+    return isset( $map[ $ext ] ) ? $map[ $ext ] : array();
+}
+
 function download_openai_file($file_id, $filename) {
 
     global $chatbot_chatgpt_plugin_dir_path;
 
     global $session_id;
 
-    $downloads_dir = $chatbot_chatgpt_plugin_dir_path . 'downloads/';
+    $file_id = preg_replace( '/[^A-Za-z0-9_-]/', '', (string) $file_id );
+    $ext     = chatbot_chatgpt_safe_download_extension( $filename );
+    if ( '' === $file_id || '' === $ext ) {
+        prod_trace( 'ERROR', 'Rejected assistant file download: missing id or extension is not allowlisted.' );
+        return false;
+    }
+
+    $downloads_dir = chatbot_chatgpt_generated_storage_directory( 'downloads' );
 
     // Ensure the directory exists or attempt to create it
-    if (!create_directory_and_index_file($downloads_dir)) {
+    if ( $downloads_dir === '' || ! create_directory_and_index_file( $downloads_dir ) ) {
         // Error handling, e.g., log the error or handle the failure appropriately
-        // DIAG - Diagnostics - Ver 2.0.3
-        // back_trace( 'ERROR', 'Failed to create download directory.');
         // FIXME - Return an error message
         return false;
     }
 
     $api_key = esc_attr(get_option('chatbot_chatgpt_api_key'));
+    // Decrypt the API key - Ver 2.2.6
+    $api_key = chatbot_chatgpt_decrypt_api_key($api_key);
     if (empty($api_key)) {
-        // DIAG - Diagnostics - Ver 2.0.3
-        // back_trace( 'ERROR', 'API key is missing.');
         // FIXME - Return an error message
         return false;
     }
@@ -72,21 +115,55 @@ function download_openai_file($file_id, $filename) {
             return false;
         }
 
-        // Define the full file path
-        $file_path = trailingslashit($downloads_dir) . $filename;
+        if ( ! function_exists( 'wp_tempnam' ) ) {
+            require_once ABSPATH . 'wp-admin/includes/file.php';
+        }
 
-        // Save the file locally
-        if (file_put_contents($file_path, $file_content) === false) {
-            prod_trace( 'ERROR', 'Error: Failed to save file locally.');
+        $temp_path = wp_tempnam( 'kchat-download' );
+        if ( ! is_string( $temp_path ) || '' === $temp_path ) {
+            prod_trace( 'ERROR', 'Error: Failed to create a temporary download file.' );
             return false;
         }
 
-        // Return the file URL
-        return content_url('plugins/' . basename($chatbot_chatgpt_plugin_dir_path) . '/downloads/' . $filename);
+        $saved_name = '';
+        try {
+            if ( file_put_contents( $temp_path, $file_content ) === false ) {
+                prod_trace( 'ERROR', 'Error: Failed to save file locally.' );
+                return false;
+            }
+
+            $real_mime = chatbot_chatgpt_finfo_mime( $temp_path );
+            $blocked   = array( 'text/x-php', 'application/x-httpd-php', 'application/x-php', 'application/x-httpd-php-source' );
+            if ( '' === $real_mime || in_array( $real_mime, $blocked, true ) || ! in_array( $real_mime, chatbot_chatgpt_download_finfo_types( $ext ), true ) ) {
+                prod_trace( 'ERROR', 'Rejected assistant file download: content type does not match the allowlisted extension.' );
+                return false;
+            }
+
+            if ( in_array( $ext, array( 'txt', 'csv' ), true ) && function_exists( 'chatbot_chatgpt_upload_has_active_content' ) && chatbot_chatgpt_upload_has_active_content( $temp_path ) ) {
+                prod_trace( 'ERROR', 'Rejected assistant file download: active content found.' );
+                return false;
+            }
+
+            $saved_name = 'download-' . generate_random_string( 26 ) . '.' . $ext;
+            $file_path  = trailingslashit( $downloads_dir ) . $saved_name;
+            if ( ! chatbot_chatgpt_move_file( $temp_path, $file_path, true ) ) {
+                if ( ! copy( $temp_path, $file_path ) ) {
+                    prod_trace( 'ERROR', 'Error: Failed to save file locally.' );
+                    return false;
+                }
+            }
+
+            $download_url = chatbot_chatgpt_generated_storage_url( 'downloads', $saved_name );
+            return ( $download_url === '' ) ? false : $download_url;
+        } finally {
+            if ( file_exists( $temp_path ) ) {
+                wp_delete_file( $temp_path );
+            }
+        }
 
     } else {
 
-        // DIAG - Diagnostics - Ver 2.0.3
+        // DIAG - Diagnostics - Ver 2.4.5
         prod_trace( 'ERROR', 'Failed to retrieve the file: ' . $http_code);
         return false;
     }
@@ -97,15 +174,29 @@ function chatbot_chatgpt_cleanup_download_directory() {
 
     global $chatbot_chatgpt_plugin_dir_path;
 
-    $download_dir = $chatbot_chatgpt_plugin_dir_path . 'downloads/';
-    foreach (glob($download_dir . '*') as $file) {
-        // Delete files older than 1 hour
-        if (filemtime($file) < time() - 60 * 60 * 1) {
-            unlink($file);
-        }
+    $download_dirs = array( chatbot_chatgpt_generated_storage_directory( 'downloads' ) );
+    $legacy_downloads = chatbot_chatgpt_generated_storage_legacy_directory( 'downloads' );
+    if ( $legacy_downloads !== '' && is_dir( $legacy_downloads ) ) {
+        $download_dirs[] = $legacy_downloads;
     }
-    // Create the index.php file if it does not exist
-    create_directory_and_index_file($download_dir);
+    foreach ( $download_dirs as $download_dir ) {
+        if ( $download_dir === '' || ! is_dir( $download_dir ) ) {
+            continue;
+        }
+        $download_files = glob( rtrim( $download_dir, '/\\' ) . '/*' );
+        if ( ! is_array( $download_files ) ) {
+            $download_files = array();
+        }
+        foreach ( $download_files as $file ) {
+            if ( chatbot_chatgpt_is_static_guard_file( $file ) ) {
+                continue;
+            }
+            if ( filemtime( $file ) < time() - 60 * 60 * 1 ) {
+                wp_delete_file( $file );
+            }
+        }
+        create_directory_and_index_file( $download_dir );
+    }
     
 }
 add_action('chatbot_chatgpt_cleanup_download_files', 'chatbot_chatgpt_cleanup_download_directory');
